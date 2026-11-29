@@ -62,6 +62,16 @@ async function overlay(page) {
   return await cap(page.evaluate(() => {
     const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     if (!el || el.tagName === 'CANVAS') return null;
+    /* אותה בדיקה כמו ב-hunt.js: לוח משחק מ-DOM יושב במרכז המסך אבל הוא
+       לא מסך שחוסם. מסך חוסם הוא אלמנט ממוקם שפרוש על המסך או גבוה בערימה. */
+    let cover = null;
+    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+      const st = getComputedStyle(n), r = n.getBoundingClientRect();
+      if (st.position !== 'fixed' && st.position !== 'absolute') continue;
+      const z = parseInt(st.zIndex, 10);
+      if ((r.width > innerWidth * 0.8 && r.height > innerHeight * 0.5) || (z >= 10)) { cover = n; break; }
+    }
+    if (!cover) return null;
     let box = el;
     for (let i = 0; i < 6 && box.parentElement; i++) {
       const r = box.getBoundingClientRect();

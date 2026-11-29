@@ -169,6 +169,18 @@ async function overlay(page) {
     const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     if (!el) return null;
     if (el.tagName === 'CANVAS') return null;
+    /* לוח משחק שבנוי מ-DOM (שחמט, 2048, זיכרון, איקס-עיגול) יושב גם הוא
+       במרכז המסך, אבל הוא המשחק עצמו ולא מסך שחוסם אותו. ההבדל: מסך חוסם
+       הוא תמיד אלמנט ממוקם (fixed/absolute) שפרוש על המסך או יושב גבוה
+       בערימה. בלי הבדיקה הזאת הבוט חשב שכל משחק DOM חסום, ולא בדק אותו. */
+    let cover = null;
+    for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+      const st = getComputedStyle(n), r = n.getBoundingClientRect();
+      if (st.position !== 'fixed' && st.position !== 'absolute') continue;
+      const z = parseInt(st.zIndex, 10);
+      if ((r.width > innerWidth * 0.8 && r.height > innerHeight * 0.5) || (z >= 10)) { cover = n; break; }
+    }
+    if (!cover) return null;
     /* מטפסים למעלה עד הקופסה שחוסמת */
     let box = el;
     for (let i = 0; i < 6 && box.parentElement; i++) {
