@@ -78,6 +78,15 @@ async function overlay(page) {
       if (r.width > innerWidth * 0.5 && r.height > innerHeight * 0.3) break;
       box = box.parentElement;
     }
+    /* חלונות של האתר (חנות, חשבון) נסגרים בכפתור ✕ של 34 פיקסלים, שנופל
+       מתחת לסינן של 40. בלעדיו הבוט נכנס לחנות ולא מצליח לצאת ממנה. */
+    const coverZ = parseInt(getComputedStyle(cover).zIndex, 10) || 0;
+    if (coverZ >= 1000) {
+      const x = [...cover.querySelectorAll('button, a, .btn')]
+        .filter(b => { const r = b.getBoundingClientRect(); return r.width > 10 && r.height > 10; })
+        .filter(b => /^\s*(✕|✖|×|x|close|סגור)\s*$/i.test(b.textContent || ''))[0];
+      if (x) { x.setAttribute('data-agbot', '1'); return { text: '', btn: true }; }
+    }
     const back = /תפריט|חזרה|רשימת המשחקים|back|menu|בית/i;
     const btns = [...box.querySelectorAll('button, a, .btn')]
       .filter(b => { const r = b.getBoundingClientRect(); return r.width > 40 && r.height > 18; })

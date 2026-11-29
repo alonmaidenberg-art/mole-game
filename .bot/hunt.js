@@ -190,6 +190,20 @@ async function overlay(page) {
     }
     const btns = [...box.querySelectorAll('button, a, .btn')]
       .filter(b => { const r = b.getBoundingClientRect(); return r.width > 40 && r.height > 18; });
+    /* חלונות של האתר עצמו (חנות, חשבון) יושבים גבוה מאוד בערימה ונסגרים
+       בכפתור ✕ עגול וקטן — 34 פיקסלים, כלומר מתחת לסינן של 40 למעלה.
+       בלי זה הבוט פותח את החנות, לוחץ על "קנה" הגדול, נכשל, ולא יוצא
+       משם לעולם — וכך עשרות משחקים לא נבדקו בכלל. */
+    const coverZ = parseInt(getComputedStyle(cover).zIndex, 10) || 0;
+    if (coverZ >= 1000) {
+      const x = [...cover.querySelectorAll('button, a, .btn')]
+        .filter(b => { const r = b.getBoundingClientRect(); return r.width > 10 && r.height > 10; })
+        .filter(b => /^\s*(✕|✖|×|x|close|סגור)\s*$/i.test(b.textContent || ''))[0];
+      if (x) {
+        x.setAttribute('data-agbot', '1');
+        return { text: (box.textContent || '').trim().slice(0, 40), btn: '✕' };
+      }
+    }
     /* הכפתור הראשי הוא הגדול ביותר שלא מחזיר לתפריט הראשי */
     const back = /תפריט|חזרה|רשימת המשחקים|back|menu|בית/i;
     const main = btns.filter(b => !back.test(b.textContent || ''))
