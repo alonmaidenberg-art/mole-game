@@ -47,7 +47,7 @@ body{overflow:hidden;position:fixed;inset:0;width:100%;background:#0e2338}
 <body>
 <canvas id="cv"></canvas><div id="hud"></div>
 <div id="rot">📱↔️<br>סובבו את הטלפון לרוחב</div>
-<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">💡</div><h2>כבו את האורות</h2><div class="lb">לחיצה על משבצת מחליפה אותה ואת השכנות שלה. כבו את כולן!</div><div class="chips" id="lv"><button class="chip" data-v="3">3×3</button><button class="chip on" data-v="4">4×4</button><button class="chip" data-v="5">5×5</button></div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
+<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">💡</div><h2>כבו את האורות</h2><div class="lb">לחיצה על משבצת מחליפה אותה ואת השכנות שלה. כבו את כולן!</div><div class="chips" id="md"><button class="chip on" data-m="classic">🎯 רגיל</button><button class="chip" data-m="journey">🗺️ מסע</button></div><div id="lvWrap" style="margin-top:10px"><div class="lb">גודל הלוח</div><div class="chips" id="lv"><button class="chip" data-v="3">3×3</button><button class="chip on" data-v="4">4×4</button><button class="chip" data-v="5">5×5</button><button class="chip" data-v="6">6×6</button></div></div><div class="lb" id="jnote" style="display:none;margin-top:10px">30 שלבים, אחד אחרי השני. בכל שלב יש מספר מהלכים מוגבל — נגמרו המהלכים, נגמר המסע.</div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא במסע: <b id="best">0</b> שלבים</div></div></div>
 <div class="ov" id="end"><div class="ovc"><h2 id="eT">נגמר</h2><div style="font-size:48px;font-weight:900;color:#ffd05a" id="eS"></div><p id="eM"></p><button class="btn" id="again">🔁 שוב</button><button class="btn alt" id="menu2">תפריט</button></div></div>
 <script>
 'use strict';
@@ -73,15 +73,37 @@ function run(upd,drw,bg){let last=performance.now(),acc=0;function l(n){requestA
 function wire(start){$('#go').onclick=()=>{$('#menu').classList.remove('show');start();on=true};$('#again').onclick=()=>{$('#end').classList.remove('show');start();on=true};$('#menu2').onclick=()=>{on=false;$('#end').classList.remove('show');$('#menu').classList.add('show')}}
 function over(title,score,msg,coins,dia,delay=600){on=false;window.__show=true;saveBest(score);setTimeout(()=>endGame(title,score,msg,coins,dia),delay)}
 
-let n=4;[...$('#lv').children].forEach(b=>b.onclick=()=>{n=+b.dataset.v;[...$('#lv').children].forEach(k=>k.classList.toggle('on',k===b))});
-let g,moves,t0;
+let nSel=4;[...$('#lv').children].forEach(b=>b.onclick=()=>{nSel=+b.dataset.v;[...$('#lv').children].forEach(k=>k.classList.toggle('on',k===b))});
+/* שני מצבים: "רגיל" – לוח אחד בגודל שבוחרים. "מסע" – 30 שלבים ברצף,
+   כל שלב עם תקציב מהלכים. התקציב נגזר ממספר הערבובים, כך שתמיד יש פתרון
+   בתוך התקציב (אותן לחיצות של הערבוב פותרות את הלוח) ועוד שלוש לטעויות. */
+const LVLS=30;
+let mode='classic';
+[...$('#md').children].forEach(b=>b.onclick=()=>{mode=b.dataset.m;[...$('#md').children].forEach(k=>k.classList.toggle('on',k===b));$('#lvWrap').style.display=mode==='journey'?'none':'';$('#jnote').style.display=mode==='journey'?'':'none'});
+let n=4,g,moves,t0,lvl=1,left=0;
+function sizeFor(L){return L<5?3:L<11?4:L<19?5:6}
+function scrFor(L){return Math.min(16,2+Math.ceil(L*0.6))}
 function tog(x,y){if(x>=0&&y>=0&&x<n&&y<n)g[y][x]^=1}
 function press(x,y){tog(x,y);tog(x+1,y);tog(x-1,y);tog(x,y+1);tog(x,y-1)}
-function start(){g=Array.from({length:n},()=>Array(n).fill(0));for(let i=0;i<n*n*2;i++)press(Math.floor(Math.random()*n),Math.floor(Math.random()*n));if(g.every(r=>r.every(v=>!v)))press(0,0);moves=0;t0=performance.now()}
-function tap(x,y){press(x,y);moves++;tone(400+(x+y)*40,.05);if(g.every(r=>r.every(v=>!v))){const s=Math.round((performance.now()-t0)/1000);over('כיבית הכל! 💡',moves+' מהלכים',s+' שניות',10+n*5-Math.min(10,Math.floor(moves/3)),0)}}
+function solved(){return g.every(r=>r.every(v=>!v))}
+function build(size,scr){n=size;g=Array.from({length:n},()=>Array(n).fill(0));for(let i=0;i<scr;i++)press(Math.floor(Math.random()*n),Math.floor(Math.random()*n));if(solved())press(Math.floor(Math.random()*n),Math.floor(Math.random()*n))}
+function startLevel(){const k=scrFor(lvl);build(sizeFor(lvl),k);left=k+3;moves=0}
+function start(){t0=performance.now();if(mode==='journey'){lvl=1;startLevel()}else{moves=0;build(nSel,nSel*nSel*2)}}
+function tap(x,y){
+  press(x,y);moves++;tone(400+(x+y)*40,.05);
+  if(mode==='journey'){
+    left--;
+    if(solved()){tone(880,.14);if(lvl>=LVLS){over('סיימת את כל המסע! 🏆',LVLS,'כל 30 השלבים',150,2);return}lvl++;startLevel();return}
+    if(left<=0)over('נגמרו המהלכים',lvl-1,'נתקעת בשלב '+lvl,10+(lvl-1)*6,0);
+    return;
+  }
+  if(solved()){const s=Math.round((performance.now()-t0)/1000);over('כיבית הכל! 💡',moves+' מהלכים',s+' שניות',10+n*5-Math.min(10,Math.floor(moves/3)),0)}
+}
 function upd(){}
-function drw(){const s=Math.min(70,Math.floor(330/n)),ox=W/2-n*s/2,oy=H/2-n*s/2+15;for(let y=0;y<n;y++)for(let x=0;x<n;x++){B(ox+x*s+3,oy+y*s+3,s-6,s-6,g[y][x]?'#ffd05a':'#243a5a',g[y][x]?'💡':null,()=>tap(x,y),s*.5)}T('מהלכים: '+moves,W/2,30,24)}
-wire(start);run(upd,drw,'#10203a');window.__s={step:upd,start:()=>{start();on=true},tap,get on(){return on},get g(){return g},press};
+function drw(){const s=Math.min(70,Math.floor(330/n)),ox=W/2-n*s/2,oy=H/2-n*s/2+15;for(let y=0;y<n;y++)for(let x=0;x<n;x++){B(ox+x*s+3,oy+y*s+3,s-6,s-6,g[y][x]?'#ffd05a':'#243a5a',g[y][x]?'💡':null,()=>tap(x,y),s*.5)}
+  if(mode==='journey'){T('שלב '+lvl+'/'+LVLS,W/2-110,30,24);T('מהלכים שנותרו: '+left,W/2+110,30,24,left<=2?'#ff8a6a':'#fff')}
+  else T('מהלכים: '+moves,W/2,30,24)}
+wire(start);run(upd,drw,'#10203a');window.__s={step:upd,start:()=>{start();on=true},tap,get on(){return on},get g(){return g},press,get lvl(){return lvl},get left(){return left},get mode(){return mode}};
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
