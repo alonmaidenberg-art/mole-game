@@ -255,3 +255,8 @@ html[data-th="lava"] body.hub .purse,html[data-th="lava"] body.hub .ico,
 html[data-th="lava"] body.hub .sr,html[data-th="lava"] body.hub #chips button{background:#5a1a0c!important;color:#ffeede!important}
 html[data-th="lava"] body.hub .sec{color:#ffb02e!important}
 html[data-th="lava"] body.hub .tag{background:#8a2f12!important;color:#ffe2cd!important}
+/* ערכת קרח (c) Alon Maidenberg 2026 */
+html[data-th="ice"],html[data-th="ice"] body{background:radial-gradient(60% 45% at 80% -5%,#fff 0,rgba(255,255,255,0) 65%),radial-gradient(55% 45% at 0% 105%,#8ecbe8 0,rgba(142,203,232,0) 60%),linear-gradient(180deg,#eaf8ff 0%,#c4e9fb 55%,#9bd4f2 100%) fixed!important}
+html[data-th="ice"]{--ink:#0b3550;--ink2:#2a6c90}
+html[data-th="ice"]:has(#grid)::before{background:rgba(226,244,255,.9)}
+html[data-th="ice"] .tag{background:#5bb8e6!important;color:#04293d!important}
