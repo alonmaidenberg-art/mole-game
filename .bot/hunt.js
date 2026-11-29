@@ -392,6 +392,25 @@ async function hunt(browser, game) {
           }
           await cap(page.mouse.move(cx0, cy0), 1200);
         }
+        /* שלב א3' — גרירה אמיתית: לוחצים, מושכים, משחררים. משחקים כמו
+           מיני גולף, סנוקר ורוגטקה לא מגיבים למקשים ולא לריחוף — רק
+           למשיכה. בלעדיה הם נראו כאילו "שום דבר לא מגיב לקלט", וזה היה
+           ממצא שקרי: המשחק עבד, הבוט פשוט לא ידע למשוך. */
+        for (const [dx, dy] of [[1, .6], [-1, -.6], [.2, 1]]) {
+          await cap(page.mouse.move(cx0, cy0), 1200);
+          await cap(page.mouse.down(), 1200);
+          for (let j = 1; j <= 8; j++) {
+            await cap(page.mouse.move(cx0 + dx * box.width * 0.035 * j,
+                                      cy0 + dy * box.height * 0.045 * j), 1200);
+            await page.waitForTimeout(35);
+          }
+          await cap(page.mouse.up(), 1200);
+          await page.waitForTimeout(500);
+          const s3 = await cap(page.evaluate(PROBE), 2000, null);
+          if (s3) { s3.ask = { dx, dy }; s3.ptr = true; samples.push(s3); }
+          const sh3 = await cap(page.evaluate(SHOT), 2000, null);
+          if (sh3) shots.push(sh3);
+        }
       }
     }
 
