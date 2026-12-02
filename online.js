@@ -21,7 +21,10 @@
   function save(){ss('ag_room',room?JSON.stringify({code:room.code,host:room.host,gid:room.gid,name:room.name}):null)}
 
   /* ---------- relay: both players connect to a free public MQTT server, so it works on any network ---------- */
-  var BROKERS=(ls('ag_mqtt')||'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt').split(',');
+  var BROKERS=(ls('ag_mqtt')||'wss://broker.emqx.io:8084/mqtt,wss://broker.hivemq.com:8884/mqtt,'+
+    'wss://test.mosquitto.org:8081/mqtt').split(',');
+  /* כמה מחוברים באמת ברגע זה. בלי זה אי אפשר להבדיל בין "אין רשת" לבין "אין אף אחד בחדר". */
+  function relayUp(){var n=0;socks.forEach(function(x){if(x.ok)n++});return n}
   var socks=[],relayT=null,relayFn=null,seenM={},seenQ=[],outQ=[];
   var TE=new TextEncoder(),TD=new TextDecoder();
   function vlen(n){var a=[];do{var d=n%128;n=Math.floor(n/128);if(n>0)d|=128;a.push(d)}while(n>0);return a}
@@ -37,7 +40,7 @@
       s.ws.binaryType='arraybuffer';
       s.ws.onopen=function(){s.ws.send(pkt(0x10,cat([0,4,77,81,84,84,4,2,0,40],mstr('ag'+rid(12)))))};
       s.ws.onmessage=function(e){s.buf=cat(s.buf,new Uint8Array(e.data));parse()};
-      s.ws.onclose=function(){s.ok=false;clearInterval(s.ping);later()};
+      s.ws.onclose=function(){var was=s.ok;s.ok=false;clearInterval(s.ping);later();if(was)emit()};
       s.ws.onerror=function(){};
     }
     function parse(){
@@ -171,10 +174,32 @@
 
   var btn=null,panel=null,panelOpen=false,BOT=/\/(chess|englishbot|impostor|game2048)\//.test(location.pathname);
   function renderBtn(){
-    if(!btn)return;btn.style.background=net.connected?'#1fa84f':(room?'#d68a1f':'rgba(0,0,0,.45)');
+    if(!btn)return;btn.style.background=room&&!relayUp()?'#c0392b':(net.connected?'#1fa84f':(room?'#d68a1f':'rgba(0,0,0,.45)'));
     btn.title=room?room.code:''}
   function el(t,css,tx){var e=document.createElement(t);if(css)e.style.cssText=css;if(tx!==undefined)e.textContent=tx;return e}
   function b(tx,fn,bg){var x=el('button','margin:3px;padding:8px 12px;border-radius:12px;border:0;font:800 14px system-ui,Arial;background:'+(bg||'#ffd23f')+';color:#222;cursor:pointer',tx);x.onclick=fn;return x}
+  /* שלושה מצבים שונים לגמרי שפעם נראו אותו דבר:
+     אין חיבור לשרת / מחוברים אבל אין מי שפתח את החדר / הכול עובד.
+     המארח ראה פעם בהגדרה "מחובר ✔" גם כשלא היה חיבור בכלל. */
+  function statusEl() {
+    var up = relayUp(), tot = socks.length || BROKERS.length, txt, col;
+    if (!up) { txt = T('⚠️ אין חיבור לשרת המשחקים', '⚠️ No connection to the game server'); col = '#ff9a9a'; }
+    else if (room.host) {
+      var others = room.members.length - 1;
+      txt = others > 0 ? T('✔ מחוברים · ', '✔ Connected · ') + others + T(' בחדר', ' in the room')
+                       : T('✔ החדר פתוח – מסרו את הקוד לחבר', '✔ Room open – give the code to a friend');
+      col = '#9ff5c2';
+    }
+    else if (net.connected) { txt = T('מחובר ✔', 'Connected ✔'); col = '#9ff5c2'; }
+    else { txt = T('מחוברים לשרת – מחכים למי שפתח את החדר', 'Connected – waiting for the room host'); col = '#ffd98a'; }
+    var d = el('div', 'text-align:center;font-size:12px;margin:4px 0;color:' + col, txt);
+    if (!up) d.appendChild(el('div', 'font-size:11px;opacity:.8;margin-top:3px',
+      T('נסו רשת אחרת. ברשת של בית ספר לפעמים חוסמים את זה.',
+        'Try another network. School Wi-Fi sometimes blocks this.')));
+    else d.appendChild(el('div', 'font-size:10px;opacity:.5;margin-top:2px', up + '/' + tot));
+    return d;
+  }
+
   function renderPanel(){
     if(!panel)return;panel.textContent='';
     panel.appendChild(el('h3','margin:4px 0 8px;font-size:16px','🌐 '+T('משחק אונליין','Play online')));
@@ -185,7 +210,7 @@
       panel.appendChild(el('div','opacity:.7;font-size:12px;margin-top:8px',T('צרו שרת וקבלו קוד, או הכניסו קוד של חבר. אחר כך אפשר לאתגר אותו במשחקים לשניים.','Create a room to get a code, or enter a friend\'s code. Then challenge them in two-player games.')));
       return}
     var c=el('div','font:900 28px system-ui;letter-spacing:6px;text-align:center;background:#fff2;border-radius:12px;padding:6px',room.code);panel.appendChild(c);
-    panel.appendChild(el('div','text-align:center;font-size:12px;opacity:.75;margin:4px 0',net.connected?T('מחובר ✔','Connected ✔'):T('מתחבר…','Connecting…')));
+    panel.appendChild(statusEl());
     var cr=el('div','display:flex;flex-wrap:wrap;gap:4px;margin:6px 0');['👍','😂','😮','🔥','👏','😡','GG','🙏'].concat([T('בואו!','Come on!'),T('עוד משחק?','Another?'),T('סבבה','Cool')]).forEach(function(q){var cb=el('button','border:0;border-radius:12px;padding:6px 10px;font:800 14px system-ui;cursor:pointer;background:#fff;color:#0b4553',q);cb.onclick=function(){net.say(q)};cr.appendChild(cb)});panel.appendChild(cr);
     panel.appendChild(el('div','font-weight:800;margin-top:6px',T('בשרת:','In the room:')));
     room.members.forEach(function(m){
