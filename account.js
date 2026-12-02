@@ -21,11 +21,18 @@
     j.error==='nouser'||j.error==='code'?T('הקוד לא נכון. בדקו שהעתקתם את כל 8 התווים.','That code is wrong. Check all 8 characters.'):
     j.error==='slow'?T('יותר מדי ניסיונות. נסו שוב בעוד 10 דקות.','Too many tries. Try again in 10 minutes.'):
     j.error==='big'?T('יש יותר מדי נתונים לשמירה.','Too much data to save.'):T('אין חיבור לאינטרנט. נסו שוב.','No connection. Try again.')}
-  var lastSent=null,saving=false,status='';
+  /* Cloudflare KV בחינם = 1,000 כתיבות ביום לכל החשבון. שמירה כל 15 שניות
+     הייתה גומרת את המכסה אחרי ארבע שעות משחק של ילד אחד. לכן יש רצפה:
+     לא כותבים יותר מפעם בדקה, חוץ מהתנתקות שתמיד נשמרת. במקרה הגרוע
+     מפסידים דקה של התקדמות, וזה עדיף על שירות שנופל באמצע היום. */
+  var MINGAP=60000;
+  var lastSent=null,lastOk=0,saving=false,status='';
   function save(force,keep){var a=me();if(!a)return Promise.resolve(null);var d=dump(),s=JSON.stringify(d);
-    if(!force&&s===lastSent)return Promise.resolve({ok:true,same:1});if(saving&&!keep)return Promise.resolve(null);saving=true;
+    if(!force&&s===lastSent)return Promise.resolve({ok:true,same:1});
+    if(!force&&Date.now()-lastOk<MINGAP)return Promise.resolve(null);
+    if(saving&&!keep)return Promise.resolve(null);saving=true;
     return call({action:'save',code:a.code,base:a.v,data:d,force:!!force},keep).then(function(j){saving=false;
-      if(j.ok){lastSent=s;a.v=j.v;a.t=j.t;setMe(a);status='ok'}
+      if(j.ok){lastSent=s;lastOk=Date.now();a.v=j.v;a.t=j.t;setMe(a);status='ok'}
       else if(j.error==='newer'){ // played on another computer since: take that copy
         apply(j.d);a.v=j.v;a.t=j.t;setMe(a);lastSent=JSON.stringify(dump());status='ok';location.reload()}
       else if(j.error==='nouser'){setMe(null)}
@@ -41,7 +48,7 @@
     save:save
   };
   window.AGAcct=AGAcct;
-  if(me()){check();setInterval(function(){save(false)},15000);
+  if(me()){check();setInterval(function(){save(false)},30000);
     addEventListener('pagehide',function(){save(false,true)});
     document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')save(false,true);else check()})}
 
