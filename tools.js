@@ -384,6 +384,9 @@
     '.agRow{display:flex;gap:8px;align-items:center;margin-top:12px}',
     '.agRow input{flex:1}',
     '.agNote{font-size:13px;opacity:.75;line-height:1.45;margin:10px 0 0}',
+    '.agCode{margin:12px 0 0;background:#fff7d6;border:3px dashed #ffb800;border-radius:16px;',
+    '  padding:12px 8px;text-align:center;color:#2a1c00;direction:ltr;letter-spacing:4px;',
+    '  font:900 clamp(22px,7vw,32px)/1 ui-monospace,Menlo,Consolas,monospace}',
     '.agEmpty{text-align:center;opacity:.75;font-size:14.5px;padding:26px 10px;line-height:1.5}',
     /* טיימר */
     '.agClock{text-align:center;font-size:54px;font-weight:900;font-variant-numeric:tabular-nums;',
@@ -424,7 +427,7 @@
     tabsEl = root.querySelector('#agTabs');
     bodyEl = root.querySelector('#agTbody');
 
-    var TABS = [['trip', '🧳 נסיעה'], ['todo', '✅ מטלות'], ['timer', '⏱️ טיימר']];
+    var TABS = [['trip', '🧳 נסיעה'], ['todo', '✅ מטלות'], ['timer', '⏱️ טיימר'], ['acct', '☁️ החשבון']];
     TABS.forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button'; b.textContent = t[1]; b.dataset.t = t[0];
@@ -499,6 +502,7 @@
     if (tab !== 'timer') stopTick();
     if (tab === 'trip') paintTrip();
     else if (tab === 'todo') paintTodo();
+    else if (tab === 'acct') paintAcct();
     else paintTimer();
   }
 
@@ -754,6 +758,53 @@
     var m = Math.floor(s / 60);
     return (m < 10 ? '0' : '') + m + ':' + ((s % 60) < 10 ? '0' : '') + (s % 60);
   }
+  /* ===== החשבון =====
+     הכפתור 👤 בשורה העליונה של הלובי הוא בלי טקסט בטלפון (אין מקום לשורה
+     נוספת), ולכן אף אחד לא מבין מה הוא. ההסבר יושב כאן, איפה שיש מקום. */
+  function paintAcct() {
+    var A = window.AGAcct;
+    if (!A) {
+      bodyEl.innerHTML = '<p class="agNote">החשבון עוד נטען. סגרו ופתחו את המגירה עוד רגע.</p>';
+      setTimeout(function () { if (tab === 'acct') paint(); }, 400);
+      return;
+    }
+    var a = A.me();
+
+    if (!a) {
+      bodyEl.innerHTML =
+        '<p class="agNote">רוצים לשחק גם בטלפון וגם במחשב, ושהמטבעות, היהלומים, הדמות ' +
+        'והשיאים יהיו בשני המקומות? צרו חשבון. מקבלים קוד סודי של 8 תווים, ואיתו נכנסים ' +
+        'מכל מכשיר. בלי אימייל, בלי טלפון ובלי סיסמה לזכור.</p>' +
+        '<button class="agB" id="agAcNew" type="button">🆕 צור לי חשבון</button>' +
+        '<button class="agB alt" id="agAcIn" type="button">🔑 יש לי קוד – התחברות</button>';
+      bodyEl.querySelector('#agAcNew').onclick = function () { A.open('create'); };
+      bodyEl.querySelector('#agAcIn').onclick = function () { A.open('login'); };
+      return;
+    }
+
+    bodyEl.innerHTML =
+      '<p class="agNote">אתם מחוברים. ההתקדמות נשמרת בענן כל כמה שניות, ואפשר להיכנס ' +
+      'לאותו חשבון מכל מכשיר עם הקוד הסודי.</p>' +
+      '<button class="agB" id="agAcShow" type="button">🔑 הצג את הקוד שלי</button>' +
+      '<div id="agAcBox"></div>' +
+      '<p class="agNote">🤫 הקוד הוא הסיסמה שלכם. אי אפשר לשחזר אותו אם הוא הולך לאיבוד, ' +
+      'אז כדאי לכתוב אותו על דף. ולא לתת אותו לאף אחד.</p>';
+
+    var sh = bodyEl.querySelector('#agAcShow'), box = bodyEl.querySelector('#agAcBox');
+    sh.onclick = function () {
+      sh.remove();
+      box.innerHTML = '<div class="agCode">' + a.code + '</div>' +
+                      '<button class="agB alt sm" id="agAcCp" type="button">📋 העתקה</button>';
+      var cp = box.querySelector('#agAcCp');
+      cp.onclick = function () {
+        try {
+          navigator.clipboard.writeText(a.code).then(function () { cp.textContent = '✔ הועתק'; },
+                                                     function () { cp.textContent = 'העתיקו ביד'; });
+        } catch (e) { cp.textContent = 'העתיקו ביד'; }
+      };
+    };
+  }
+
   function paintTimer() {
     var left = tRun ? Math.max(0, tEnd - Date.now()) : tLeft;
     bodyEl.innerHTML =
