@@ -260,3 +260,9 @@ html[data-th="ice"],html[data-th="ice"] body{background:radial-gradient(60% 45% 
 html[data-th="ice"]{--ink:#0b3550;--ink2:#2a6c90}
 html[data-th="ice"]:has(#grid)::before{background:rgba(226,244,255,.9)}
 html[data-th="ice"] .tag{background:#5bb8e6!important;color:#04293d!important}
+
+/* ערכת אבטיח — ורוד של הפרי למעלה, ירוק של הקליפה למטה */
+html[data-th="melon"],html[data-th="melon"] body{background:radial-gradient(60% 45% at 50% -5%,#ffa8bc 0,rgba(255,168,188,0) 62%),linear-gradient(180deg,#ff6b88 0%,#ffd2dc 44%,#eaf7d8 70%,#8fd07a 100%) fixed!important}
+html[data-th="melon"]{--ink:#4a0d1e;--ink2:#2f6b2a}
+html[data-th="melon"]:has(#grid)::before{background:rgba(255,222,230,.9)}
+html[data-th="melon"] .tag{background:#f2607f!important;color:#3d0a18!important}
