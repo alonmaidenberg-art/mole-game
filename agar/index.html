@@ -78,10 +78,17 @@ let me,bots,dots,sc,mx=null,my=null;
 /* יריב חדש אמור להופיע במרחק 300 מהשחקן. clamp על המיקום לא שומר על
    המרחק הזה: ליד קיר הוא פשוט מוחק את ההיסט, והיריב נולד על השחקן.
    לכן מגרילים זווית שהנקודה שלה נופלת בתוך המפה, במקום לרסק אותה. */
-function mkb(){const d=300;let x=null,y=0,a=0;
-  for(let i=0;i<24;i++){a=Math.random()*7;const px=me.x+Math.cos(a)*d,py=me.y+Math.sin(a)*d;
-    if(px>=20&&px<=1580&&py>=20&&py<=980){x=px;y=py;break}}
-  if(x===null){a=Math.atan2(500-me.y,800-me.x)+rnd(-.6,.6);x=clamp(me.x+Math.cos(a)*d,20,1580);y=clamp(me.y+Math.sin(a)*d,20,980)}
+/* 300 היה קטן מחצי המסך, אז יריבים נולדו בתוך השדה הנראה — מולו ממש,
+   ובפתיחה כמה מהם כבר גדולים ממנו ומגיעים אליו תוך שנייה וחצי: המשחק
+   נגמר לפני שהתחיל. עכשיו הם נולדים מחוץ לשדה הראייה (שגודלו תלוי
+   בזום של המצלמה), והמרחק מוגרל כדי שלא ייוולדו כולם על טבעת אחת. */
+function mkb(){let x=null,y=0,a=0;
+  const k=Math.max(.5,Math.min(1,40/me.r+.4)),need=Math.hypot(W,H)/2/k+30;
+  for(const d of [rnd(need,need+200),need,need*.8,300]){
+    for(let i=0;i<24;i++){a=Math.random()*7;const px=me.x+Math.cos(a)*d,py=me.y+Math.sin(a)*d;
+      if(px>=20&&px<=1580&&py>=20&&py<=980){x=px;y=py;break}}
+    if(x!==null)break}
+  if(x===null){a=Math.atan2(500-me.y,800-me.x)+rnd(-.6,.6);x=clamp(me.x+Math.cos(a)*300,20,1580);y=clamp(me.y+Math.sin(a)*300,20,980)}
   return{x,y,r:rnd(10,Math.max(16,me.r*1.6)),a:Math.random()*7,c:'hsl('+Math.floor(Math.random()*360)+',70%,55%)'}}
 function start(){me={x:800,y:500,r:16};bots=[];dots=[];sc=0;for(let i=0;i<160;i++)dots.push({x:rnd(10,1590),y:rnd(10,990),c:Math.floor(Math.random()*360)});for(let i=0;i<14;i++)bots.push(mkb())}
 cv.addEventListener('pointermove',e=>{const p=cpos(e);mx=p.x;my=p.y});cv.addEventListener('pointerdown',e=>{const p=cpos(e);mx=p.x;my=p.y});
