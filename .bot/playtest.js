@@ -169,9 +169,27 @@ async function fpsStart(page) {
   await cap(page.evaluate(() => {
     window.__f = 0; window.__t0 = performance.now();
     if (window.__hooked) return; window.__hooked = 1;
-    const o = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = function (cb) { return o(function (t) { window.__f++; return cb(t) }) };
+    /* מונה עצמאי, ולא עטיפה סביב ה-requestAnimationFrame של המשחק.
+       יש משחקים שהלולאה שלהם היא setInterval (למשל החפרפרת, 20 פעמים
+       בשנייה), ושם עטיפה סופרת כמעט אפס ומאשימה משחק תקין לגמרי.
+       מונה עצמאי מודד את מה שהשחקן באמת מרגיש — כמה פעמים הדפדפן
+       הספיק לצייר — והוא נחנק בדיוק כשהמשחק חונק את הדפדפן. */
+    (function loop() { window.__f++; requestAnimationFrame(loop) })();
   }), 2000);
+}
+
+/* המבקר מריץ את הדפדפן עם --use-gl=swiftshader, כלומר בלי כרטיס מסך.
+   בלי כרטיס מסך כל משחק תלת-ממד רץ לאט — לא משנה כמה הקוד שלו טוב.
+   אין טעם להאשים את המשחק במה שחסר למכונה שבודקת אותו. */
+async function usesGL(page) {
+  return await cap(page.evaluate(() => {
+    for (const c of document.querySelectorAll('canvas')) {
+      for (const t of ['webgl2', 'webgl', 'experimental-webgl']) {
+        try { if (c.getContext(t)) return true } catch (e) {}
+      }
+    }
+    return false;
+  }), 3000, false);
 }
 async function fpsRead(page) {
   const r = await cap(page.evaluate(() => ({ f: window.__f || 0,
@@ -249,7 +267,14 @@ async function check(browser, game) {
       runs.push(s);
       if (s === null) break;
     }
-    if (f > 0 && f < FPS_MIN) add('med', 'המשחק רץ לאט', f + ' פריימים בשנייה תוך כדי משחק');
+    if (f > 0 && f < FPS_MIN) {
+      if (await usesGL(page))
+        add('low', 'נמדד קצב נמוך, אבל אין כרטיס מסך במכונת הבדיקה',
+          f + ' פריימים בשנייה — משחק תלת-ממד שנמדד על המעבד בלבד. ' +
+          'זה לא אומר שהוא איטי בטלפון. כדי לבדוק באמת צריך מכונה עם כרטיס מסך.');
+      else
+        add('med', 'המשחק רץ לאט', f + ' פריימים בשנייה תוך כדי משחק');
+    }
     const died = runs.filter(x => x !== null);
     let idle = null;
     if (died.length >= 3 && died.every(x => x < 3)) {
