@@ -47,7 +47,7 @@ body{overflow:hidden;position:fixed;inset:0;width:100%;background:#0e2338}
 <body>
 <canvas id="cv"></canvas><div id="hud"></div>
 <div id="rot">📱↔️<br>סובבו את הטלפון לרוחב</div>
-<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🏃</div><h2>התחמקות</h2><div class="lb">התחמקו מהחפצים הנופלים ואספו מטבעות. המהירות עולה! יש 3 חיים</div><div style="opacity:.75;font-size:12.5px;margin-top:8px"><b>◀ ▶</b> או גרירה במסך</div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
+<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🏃</div><h2>התחמקות</h2><div class="lb">התחמקו מהחפצים הנופלים ואספו מטבעות. המהירות עולה! יש 3 חיים</div><div style="opacity:.75;font-size:12.5px;margin-top:8px"><b>◀ ▶</b> או גרירה במסך</div><div class="lb" style="margin-top:12px">מצב משחק</div><div class="chips" id="mMode"><button class="chip on" data-v="n">רגיל</button><button class="chip" data-v="d">🌑 חושך</button><button class="chip" data-v="m">🪞 מראה</button></div><div class="lb" id="mDesc" style="margin-top:6px;opacity:.75"></div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
 <div class="ov" id="end"><div class="ovc"><h2 id="eT">נגמר</h2><div style="font-size:48px;font-weight:900;color:#ffd05a" id="eS"></div><p id="eM"></p><button class="btn" id="again">🔁 שוב</button><button class="btn alt" id="menu2">תפריט</button></div></div>
 <script src="../lib/real2d.js"></script>
 <script>
@@ -61,9 +61,14 @@ addEventListener('resize',resize);resize();
 addEventListener('keydown',e=>{keys[e.code]=1;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=0});
 function cpos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
 function holdBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();fn(1);b.classList.add('on')});for(const t of['pointerup','pointerleave','pointercancel'])b.addEventListener(t,e=>{fn(0);b.classList.remove('on')})}
-const BK='dodge'+'_best';let best=+store.get(BK,0);$('#best').textContent=best;
+let mode=store.get('dodge_mode','n');
+/* לכל מצב שיא משלו — חושך ומראה קשים יותר, ושיא משותף
+   היה אומר שאיפשר לשבור אותו שם. המפתח של "רגיל" נשאר כמו שהיה,
+   כדי שהשיא הישן לא יימחק. */
+function BKEY(){return 'dodge_best'+(mode==='n'?'':'_'+mode)}
+let best=+store.get(BKEY(),0);$('#best').textContent=best;
 function endGame(title,score,msg,coins,dia){$('#eT').textContent=title;$('#eS').textContent=score;let m=msg||'';if(window.AG&&coins>0){AG.add(coins,dia||0);m+=' +'+coins+' 🪙'+(dia?' +'+dia+' 💎':'')}$('#eM').textContent=m;$('#end').classList.add('show')}
-function saveBest(s){if(s>best){best=s;store.set(BK,s);$('#best').textContent=s}}
+function saveBest(s){if(s>best){best=s;store.set(BKEY(),s);$('#best').textContent=s}}
 
 let hits=[],on=false;
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
@@ -77,8 +82,23 @@ function over(title,score,msg,coins,dia,delay=600){on=false;window.__show=true;s
 const PT=[];const STARS=Array.from({length:70},()=>({x:Math.random()*800,y:Math.random()*450,r:.5+Math.random()*1.2,t:Math.random()*100}));
 let px,os,sp,score,lives,fr,inv,mx=null,sh=0;
 function burst(x,y,col,n){n=n||12;for(let i=0;i<n;i++)PT.push({x,y,vx:(Math.random()-.5)*8,vy:Math.random()*-7-1,t:0,l:22+~~(Math.random()*12),c:col,r:2.5+Math.random()*2})}cv.addEventListener('pointermove',e=>{mx=cpos(e).x});cv.addEventListener('pointerdown',e=>{mx=cpos(e).x});
-function start(){px=W/2;os=[];sp=3;score=0;lives=3;fr=0;inv=0;mx=null}
-function upd(){fr++;sp=3+fr/420;const k=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);if(k){px+=k*7;mx=null}else if(mx!==null)px+=clamp(mx-px,-10,10);px=clamp(px,24,W-24);if(inv>0)inv--;
+/* שני מצבים חדשים, שלא משנים מהירות אלא מה צריך לעשות:
+   חושך — רואים רק מה שקרוב, אז מגיבים ברגע האחרון.
+   מראה — כל שש שניות השליטה מתהפכת, עם אזהרה שנייה לפני. */
+const MODES={n:'הכל רגיל — התחמקו ואספו',
+  d:'רואים רק מסביבכם. מה שלמעלה מגיע בלי להודיע',
+  m:'כל שש שניות ימין ושמאל מתהפכים'};
+let flip=false,flipT=0;
+function opt(id,v){[...$(id).children].forEach(c=>c.classList.toggle('on',c.dataset.v===String(v)))}
+function chips(id,cb){[...$(id).children].forEach(c=>c.onclick=()=>{cb(c.dataset.v);opt(id,c.dataset.v)})}
+function showMode(){opt('#mMode',mode);$('#mDesc').textContent=MODES[mode];
+  best=+store.get(BKEY(),0);$('#best').textContent=best}
+chips('#mMode',v=>{mode=v;store.set('dodge_mode',v);showMode()});showMode();
+function start(){px=W/2;os=[];sp=3;score=0;lives=3;fr=0;inv=0;mx=null;flip=false;flipT=0}
+function upd(){fr++;sp=3+fr/420;
+  if(mode==='m'){flipT++;if(flipT>=360){flipT=0;flip=!flip;sh=8;tone(420,.12)}}
+  const d=flip?-1:1,tgt=flip?W-mx:mx;
+  const k=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);if(k){px+=k*d*7;mx=null}else if(mx!==null)px+=clamp(tgt-px,-10,10);px=clamp(px,24,W-24);if(inv>0)inv--;
   if(fr%Math.max(10,34-Math.floor(fr/200))===0)os.push(Math.random()<.2?{x:rnd(30,W-30),y:-20,k:'c'}:{x:rnd(30,W-30),y:-20,k:'r',e:['🪨','🔥','☄️','💣'][Math.floor(Math.random()*4)],s:rnd(0,1)});
   for(const o of os){o.y+=sp*(o.k==='c'?.8:1+(o.s||0)*.4);if(Math.abs(o.x-px)<26&&Math.abs(o.y-(H-50))<30){o.dead=1;if(o.k==='c'){score+=25;tone(900,.06);burst(o.x,o.y,'#ffd05a',14)}else if(inv<=0){lives--;inv=90;sh=12;burst(px,H-50,'#ff4444',18);tone(120,.4,'sawtooth');if(lives<=0){over('נפגעת!',score+Math.floor(fr/6),'',Math.floor(score/12),fr>3000?1:0);return}}}}
   os=os.filter(o=>!o.dead&&o.y<H+30);if(fr%6===0)score++}
@@ -104,12 +124,19 @@ function drw(){
   if(inv%10<6){ctx.save();ctx.shadowBlur=20;ctx.shadowColor='#60e0ff';ctx.fillText('🏃',px,H-50);ctx.restore()}
   // Particles
   for(const p of PT){const al=1-p.t/p.l;ctx.globalAlpha=al*.9;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(.3,p.r*(1-p.t/p.l*.4)),0,7);ctx.fill()}ctx.globalAlpha=1;
+  /* החושך מצוייר אחרי המשחק ולפני הניקוד, כדי שהניקוד יישאר קריא */
+  if(mode==='d'){const dk=ctx.createRadialGradient(px,H-50,24,px,H-50,210);
+    dk.addColorStop(0,'rgba(0,0,0,0)');dk.addColorStop(.55,'rgba(0,0,0,.42)');dk.addColorStop(1,'rgba(0,0,8,.93)');
+    ctx.fillStyle=dk;ctx.fillRect(0,0,W,H)}
+  if(mode==='m'){
+    if(flipT>300&&(fr>>3)%2===0)T('⚠️ מתהפך...',W/2,52,19,'#ffd05a');
+    else if(flip)T('🪞 הפוך',W/2,52,19,'#7ee0ff')}
   // HUD
   T('⭐ '+score+'   '+'❤️'.repeat(Math.max(0,lives)),W/2,24,22);
   if(sh>0)ctx.restore();
   // Update particles
   for(const p of PT){p.t++;p.x+=p.vx;p.y+=p.vy;p.vy+=.14;p.vx*=.95}for(let i=PT.length-1;i>=0;i--)if(PT[i].t>PT[i].l)PT.splice(i,1)}
-wire(start);run(upd,drw,'#0a2a3a');window.__s={step:upd,start:()=>{start();on=true},get on(){return on},get score(){return score},get lives(){return lives}};
+wire(start);run(upd,drw,'#0a2a3a');window.__s={step:upd,start:()=>{start();on=true},get on(){return on},get score(){return score},get lives(){return lives},get flip(){return flip},setMode:v=>{mode=v;showMode()}};
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
