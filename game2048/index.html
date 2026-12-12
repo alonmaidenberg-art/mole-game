@@ -35,10 +35,10 @@ h1{margin:6px 0;font-size:30px;text-align:center}
 .ov{position:fixed;inset:0;background:rgba(10,5,30,.82);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}.ov.show{display:flex}
 .ovc{width:100%;max-width:380px;background:linear-gradient(160deg,#2e639b,#193552);border:2px solid rgba(255,255,255,.2);border-radius:26px;padding:22px;text-align:center}
 .ovc h2{margin:0 0 6px;font-size:30px}
-#board{position:relative;direction:ltr;aspect-ratio:1;background:#2b5d90;border-radius:18px;padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;touch-action:none;max-width:440px;margin:0 auto}
-.t{border-radius:12px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:min(9vw,40px);color:#fff}
+#board{position:relative;direction:ltr;aspect-ratio:1;background:#2b5d90;border-radius:18px;padding:10px;display:grid;grid-template-columns:repeat(var(--n,4),1fr);gap:calc(10px*var(--k,1));touch-action:none;max-width:440px;margin:0 auto}
+.t{border-radius:12px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:calc(min(9vw,40px)*var(--k,1));color:#fff}
 .t.n{animation:pp .15s}@keyframes pp{from{transform:scale(.5)}to{transform:scale(1)}}
-.v2{background:#eee4da;color:#776e65}.v4{background:#ede0c8;color:#776e65}.v8{background:#f2b179}.v16{background:#f59563}.v32{background:#f67c5f}.v64{background:#f65e3b}.v128{background:#edcf72;font-size:min(8vw,34px)}.v256{background:#edcc61;font-size:min(8vw,34px)}.v512{background:#edc850;font-size:min(8vw,34px)}.v1024{background:#edc53f;font-size:min(6.5vw,28px)}.v2048{background:#edc22e;font-size:min(6.5vw,28px)}.vb{background:#3c3a32;font-size:min(6vw,26px)}
+.v2{background:#eee4da;color:#776e65}.v4{background:#ede0c8;color:#776e65}.v8{background:#f2b179}.v16{background:#f59563}.v32{background:#f67c5f}.v64{background:#f65e3b}.v128{background:#edcf72;font-size:calc(min(8vw,34px)*var(--k,1))}.v256{background:#edcc61;font-size:calc(min(8vw,34px)*var(--k,1))}.v512{background:#edc850;font-size:calc(min(8vw,34px)*var(--k,1))}.v1024{background:#edc53f;font-size:calc(min(6.5vw,28px)*var(--k,1))}.v2048{background:#edc22e;font-size:calc(min(6.5vw,28px)*var(--k,1))}.vb{background:#3c3a32;font-size:calc(min(6vw,26px)*var(--k,1))}
 </style>
 </head>
 <body>
@@ -46,7 +46,9 @@ h1{margin:6px 0;font-size:30px;text-align:center}
   <div class="bar"><div style="font-size:34px;font-weight:900;color:#ffd05a">2048</div>
     <div style="display:flex;gap:8px"><div class="box" style="margin:0;padding:6px 14px;text-align:center"><div style="font-size:12px;opacity:.7">ניקוד</div><b id="sc" style="font-size:20px">0</b></div>
     <div class="box" style="margin:0;padding:6px 14px;text-align:center"><div style="font-size:12px;opacity:.7">שיא</div><b id="bs" style="font-size:20px">0</b></div></div></div>
-  <p class="sub" style="text-align:start">מחברים אריחים זהים ומגיעים ל-2048. החלק או חצים.</p>
+  <p class="sub" style="text-align:start">מחברים אריחים זהים ומגיעים ליעד. החלק או חצים.</p>
+  <div class="chips" id="sizes" style="margin:0 0 12px"><button class="chip" data-n="3">3×3</button><button class="chip" data-n="4">4×4</button><button class="chip" data-n="5">5×5</button><button class="chip" data-n="6">6×6</button></div>
+  <div class="sub" id="goal" style="text-align:start;margin-top:-4px"></div>
   <div id="board"></div>
   <div style="display:flex;gap:8px;margin-top:12px"><button class="btn alt" id="undo" style="margin:0">↶ בטל</button><button class="btn" id="newG" style="margin:0;font-size:18px">🔁 משחק חדש</button></div>
   <div class="ov" id="end"><div class="ovc"><h2 id="eT"></h2><div id="eM" style="margin-bottom:6px"></div><button class="btn" id="cont">המשך לשחק</button><button class="btn alt" id="again">משחק חדש</button></div></div>
@@ -57,27 +59,36 @@ const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let _ac=null;function tone(f,d=.1,t='triangle',v=.07){try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();const o=_ac.createOscillator(),g=_ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(_ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,_ac.currentTime+d);o.stop(_ac.currentTime+d+.02)}catch(e){}}
 
-let g,score=0,best=+store.get('g_best',0),prev=null,won=false,added=-1;$('#bs').textContent=best;
-function init(){g=Array(16).fill(0);score=0;prev=null;won=false;add();add();render();$('#end').classList.remove('show')}
+/* board sizes: 4x4 is the classic and keeps the old record key */
+const GOAL={3:512,4:2048,5:2048,6:2048};
+let N=+store.get('g_n',4);if(!GOAL[N])N=4;
+const bkey=()=>N===4?'g_best':'g_best'+N;
+let g,score=0,best=0,prev=null,won=false,added=-1;
+function setSize(n){N=n;store.set('g_n',n);best=+store.get(bkey(),0);$('#bs').textContent=best;
+  const bd=$('#board');bd.style.setProperty('--n',N);bd.style.setProperty('--k',4/N);
+  document.querySelectorAll('#sizes .chip').forEach(c=>c.classList.toggle('on',+c.dataset.n===N));
+  $('#goal').textContent='🎯 יעד: '+GOAL[N];init()}
+function init(){g=Array(N*N).fill(0);score=0;prev=null;won=false;add();add();render();$('#end').classList.remove('show')}
 function add(){const e=g.map((v,i)=>v?-1:i).filter(i=>i>=0);if(!e.length)return;const i=e[Math.floor(Math.random()*e.length)];g[i]=Math.random()<.9?2:4;added=i}
 function render(){const bd=$('#board');bd.innerHTML='';g.forEach((v,i)=>{const t=document.createElement('div');t.className='t'+(v?' v'+(v>2048?'b':v):'')+(i===added?' n':'');t.textContent=v||'';bd.appendChild(t)});$('#sc').textContent=score;
-  if(score>best){best=score;store.set('g_best',best);$('#bs').textContent=best}}
-function line(a){const f=a.filter(x=>x);let s=0;for(let i=0;i<f.length-1;i++)if(f[i]===f[i+1]){f[i]*=2;s+=f[i];f.splice(i+1,1)}while(f.length<4)f.push(0);return [f,s]}
+  if(score>best){best=score;store.set(bkey(),best);$('#bs').textContent=best}}
+function line(a){const f=a.filter(x=>x);let s=0;for(let i=0;i<f.length-1;i++)if(f[i]===f[i+1]){f[i]*=2;s+=f[i];f.splice(i+1,1)}while(f.length<N)f.push(0);return [f,s]}
 function move(d){ // 0 left 1 right 2 up 3 down
   const old=g.slice(),oldS=score;let gain=0;
-  for(let k=0;k<4;k++){const idx=[0,1,2,3].map(j=>d<2?k*4+j:j*4+k);if(d%2)idx.reverse();const [r,s]=line(idx.map(i=>g[i]));gain+=s;idx.forEach((i,j)=>g[i]=r[j])}
+  for(let k=0;k<N;k++){const idx=[...Array(N).keys()].map(j=>d<2?k*N+j:j*N+k);if(d%2)idx.reverse();const [r,s]=line(idx.map(i=>g[i]));gain+=s;idx.forEach((i,j)=>g[i]=r[j])}
   if(g.every((v,i)=>v===old[i])){return}
   prev={g:old,s:oldS};score+=gain;added=-1;add();render();tone(300+Math.min(gain,400),.06);check()}
-function can(){if(g.includes(0))return true;for(let i=0;i<16;i++){const r=i%4,c=Math.floor(i/4);if(r<3&&g[i]===g[i+1])return true;if(c<3&&g[i]===g[i+4])return true}return false}
-function check(){if(!won&&g.includes(2048)){won=true;$('#eT').textContent='2048! 🎉';$('#eM').textContent='הגעת ליעד!';$('#cont').style.display='block';$('#end').classList.add('show')}
+function can(){if(g.includes(0))return true;for(let i=0;i<N*N;i++){const r=i%N,c=Math.floor(i/N);if(r<N-1&&g[i]===g[i+1])return true;if(c<N-1&&g[i]===g[i+N])return true}return false}
+function check(){if(!won&&g.some(v=>v>=GOAL[N])){won=true;$('#eT').textContent=GOAL[N]+'! 🎉';$('#eM').textContent='הגעת ליעד!';$('#cont').style.display='block';$('#end').classList.add('show')}
   else if(!can()){$('#eT').textContent='נגמר המקום';$('#eM').textContent='ניקוד: '+score;$('#cont').style.display='none';$('#end').classList.add('show')}}
 addEventListener('keydown',e=>{const m={ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3,a:0,d:1,w:2,s:3}[e.key];if(m!==undefined){e.preventDefault();move(m)}});
 let t0=null;const bd=$('#board');bd.addEventListener('touchstart',e=>{t0=[e.touches[0].clientX,e.touches[0].clientY]},{passive:true});
 bd.addEventListener('touchend',e=>{if(!t0)return;const t=e.changedTouches[0],dx=t.clientX-t0[0],dy=t.clientY-t0[1];if(Math.max(Math.abs(dx),Math.abs(dy))>22)move(Math.abs(dx)>Math.abs(dy)?(dx>0?1:0):(dy>0?3:2));t0=null},{passive:true});
 $('#undo').onclick=()=>{if(prev){g=prev.g;score=prev.s;prev=null;added=-1;render();$('#end').classList.remove('show')}};
 $('#newG').onclick=$('#again').onclick=init;$('#cont').onclick=()=>$('#end').classList.remove('show');
-window.__t={get g(){return g},set g(v){g=v},move,line,can};
-init();
+document.querySelectorAll('#sizes .chip').forEach(c=>c.onclick=()=>{if(+c.dataset.n!==N)setSize(+c.dataset.n)});
+window.__t={get g(){return g},set g(v){g=v},get N(){return N},move,line,can,setSize};
+setSize(N);
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
