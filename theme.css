@@ -270,3 +270,9 @@ html[data-th="melon"],html[data-th="melon"] body{background:radial-gradient(60% 
 html[data-th="melon"]{--ink:#4a0d1e;--ink2:#2f6b2a}
 html[data-th="melon"]:has(#grid)::before{background:rgba(255,222,230,.9)}
 html[data-th="melon"] .tag{background:#f2607f!important;color:#3d0a18!important}
+
+/* ערכת ענבים — סגול בהיר למעלה, סגול עמוק של אשכול למטה */
+html[data-th="grape"],html[data-th="grape"] body{background:radial-gradient(60% 45% at 20% -5%,#f3e6ff 0,rgba(243,230,255,0) 62%),radial-gradient(50% 40% at 100% 105%,#9b6fd6 0,rgba(155,111,214,0) 60%),linear-gradient(180deg,#efe2ff 0%,#d9c2f7 50%,#b993ea 100%) fixed!important}
+html[data-th="grape"]{--ink:#2b0d4a;--ink2:#5b2f8f}
+html[data-th="grape"]:has(#grid)::before{background:rgba(240,228,255,.9)}
+html[data-th="grape"] .tag{background:#8a5cd0!important;color:#fff!important}
