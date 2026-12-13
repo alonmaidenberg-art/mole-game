@@ -5,7 +5,7 @@
    hunt.js שואל "המשחק קרס?". זה שואל "אפשר באמת לשחק בזה בטלפון?".
    זה מודד דברים שילד מרגיש אבל לא תמיד יודע לנסח:
 
-     · כפתורים קטנים מכדי ללחוץ עליהם עם אצבע
+     · כפתורים קטנים מכדי ללחוץ עליהם עם אצבע — גם במסך הפתיחה וגם בתוך המשחק
      · טקסט קטן מכדי לקרוא
      · כפתורים ולוחות שגולשים מחוץ למסך
      · קצב פריימים נמוך — המשחק מרגיש דביק
@@ -236,6 +236,19 @@ async function check(browser, game) {
     await page.goto(url, { timeout: 25000, waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
 
+    /* קודם מודדים את מסך הפתיחה, ורק אחר כך נכנסים. זה המסך הראשון
+       שילד רואה ובו הוא בוחר מצב, עולם או צבע — ועד עכשיו הוא לא נמדד
+       בכלל, כי המדידה רצה רק אחרי שהבוט כבר לחץ "שחק" והמסך נעלם. */
+    const M = await cap(page.evaluate(LAYOUT), 4000, null);
+    if (M) {
+      if (M.small.length)
+        add('med', 'במסך הפתיחה: כפתורים קטנים מדי לאצבע (פחות מ-' + TAP_MIN + 'px)', M.small.join(' · '));
+      if (M.tiny.length)
+        add('med', 'במסך הפתיחה: טקסט קטן מדי לקריאה בטלפון (פחות מ-' + TEXT_MIN + 'px)', M.tiny.join(' · '));
+      if (M.off.length)
+        add('high', 'במסך הפתיחה: משהו גולש מחוץ למסך', M.off.join(' · '));
+    }
+
     const inGame = await enter(page);
     if (!inGame) { add('low', 'לא הצלחתי להיכנס למשחק', ''); await ctx.close(); return { ...game, notes }; }
     await page.waitForTimeout(600);
@@ -243,11 +256,11 @@ async function check(browser, game) {
     const L = await cap(page.evaluate(LAYOUT), 4000, null);
     if (L) {
       if (L.small.length)
-        add('med', 'כפתורים קטנים מדי לאצבע (פחות מ-' + TAP_MIN + 'px)', L.small.join(' · '));
+        add('med', 'בתוך המשחק: כפתורים קטנים מדי לאצבע (פחות מ-' + TAP_MIN + 'px)', L.small.join(' · '));
       if (L.tiny.length)
-        add('med', 'טקסט קטן מדי לקריאה בטלפון (פחות מ-' + TEXT_MIN + 'px)', L.tiny.join(' · '));
+        add('med', 'בתוך המשחק: טקסט קטן מדי לקריאה בטלפון (פחות מ-' + TEXT_MIN + 'px)', L.tiny.join(' · '));
       if (L.off.length)
-        add('high', 'משהו גולש מחוץ למסך', L.off.join(' · '));
+        add('high', 'בתוך המשחק: משהו גולש מחוץ למסך', L.off.join(' · '));
       if (L.hscroll)
         add('med', 'אפשר לגלול את הדף לצדדים', 'זה מזיז את המשחק תוך כדי משחק');
     }
