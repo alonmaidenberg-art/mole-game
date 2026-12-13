@@ -243,7 +243,7 @@
     b.onclick=go;i.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
     c.appendChild(i);c.appendChild(m);c.appendChild(b);
     var l=document.createElement('button');l.type='button';l.textContent=T('🔑 יש לי כבר חשבון – התחברות','🔑 I already have an account – log in');
-    l.style.cssText='margin-top:12px;border:0;background:none;color:#13a37a;font:800 15px system-ui;cursor:pointer;text-decoration:underline';
+    l.style.cssText='margin-top:2px;padding:11px 14px;border:0;background:none;color:#13a37a;font:800 15px system-ui;cursor:pointer;text-decoration:underline';
     l.onclick=function(){if(window.AGAcct){ov.remove();AGAcct.open('login');var w=setInterval(function(){if(!document.querySelector('[style*="2147483300"]')){clearInterval(w);if(!get())show()}},500)}};
     c.appendChild(l);
     var hr=document.createElement('div');
