@@ -25,7 +25,7 @@ a.card:hover,a.card:focus-visible{background:#fff!important;border-color:#2fd6c0
 .daily button:not(#dailyB){background:rgba(255,255,255,.85)!important;color:#0b4553!important;border:2px solid #fff!important;box-shadow:0 3px 10px rgba(20,150,140,.15)}
 .ov{background:rgba(200,255,246,.94)!important}
 .ov{overflow:auto}.ovc{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;margin:auto}
-@media(max-height:520px){.ovc{padding:12px 16px!important}.ovc h2{font-size:22px!important;margin:0 0 4px!important}.ovc .btn{padding:10px!important;margin-top:8px!important;font-size:18px!important}.ovc .chip{padding:8px 4px!important;font-size:15px!important}.ovc [style*="font-size:56px"],.ovc [style*="font-size:64px"],.ovc [style*="font-size:72px"]{font-size:34px!important;line-height:1!important}.ovc .lb{font-size:13px!important;margin-bottom:4px!important}}
+@media(max-height:520px){.ovc{padding:12px 16px!important}.ovc h2{font-size:22px!important;margin:0 0 4px!important}.ovc .btn{padding:10px!important;margin-top:8px!important;font-size:18px!important}.ovc .chip{padding:11px 6px!important;font-size:15px!important}.ovc [style*="font-size:56px"],.ovc [style*="font-size:64px"],.ovc [style*="font-size:72px"]{font-size:34px!important;line-height:1!important}.ovc .lb{font-size:13px!important;margin-bottom:4px!important}}
 #ag-sig{pointer-events:none!important}
 .hudbtn,#ag-home,#ag-lang,#ag-fx,#ag-net{background:rgba(255,255,255,.9)!important;color:#0b4553!important}
 a[aria-label="חזרה לכל המשחקים"],button[aria-label="online"],#ag-lang,body>button[style*="position:fixed"]:not([id]){background:rgba(255,255,255,.92)!important;color:#0b4553!important;border:2px solid #fff!important;box-shadow:0 3px 10px rgba(20,150,140,.25)!important}
