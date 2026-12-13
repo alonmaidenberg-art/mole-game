@@ -37,7 +37,11 @@ html:fullscreen:has(#cv),html:fullscreen:has(#cv) body{background:#06223a!import
 #ag-panel button.on{color:#222!important}
 /* compact, wider menus: less empty space */
 @media(min-width:620px) and (orientation:landscape){
- #menu .ovc,.ov.show .ovc{max-width:min(760px,94vw)!important;column-count:2;column-gap:26px;text-align:center}
+ #menu .ovc,.ov.show .ovc{max-width:min(760px,94vw)!important;column-count:2;column-gap:26px;text-align:center;
+  /* תיבה של שתי עמודות שגם הגובה שלה מוגבל לא גולשת למטה אלא פותחת
+     עמודה שלישית — והיא נוחתת מחוץ למסך. בלי הגבלת גובה נשארו
+     שתי עמודות, והגלילה הרגילה מורידה אל מה שלא נכנס למסך. */
+  max-height:none!important;overflow:visible!important}
  .ovc>*{break-inside:avoid}
  .ovc>div:first-child:not(.chips):not(.lb),.ovc>h2:first-of-type,.ovc>.btn,.ovc>.lb:first-of-type,.ovc>p:first-of-type{column-span:all}
 }
