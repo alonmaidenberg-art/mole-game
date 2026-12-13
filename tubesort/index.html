@@ -47,7 +47,7 @@ body{overflow:hidden;position:fixed;inset:0;width:100%;background:#0e2338}
 <body>
 <canvas id="cv"></canvas><div id="hud"></div>
 <div id="rot">📱↔️<br>סובבו את הטלפון לרוחב</div>
-<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🧪</div><h2>מיון צינורות</h2><div class="lb">לחצו על צינור ואז על צינור אחר כדי להעביר אליו את הצבע העליון (רק על אותו צבע או על צינור ריק). עד 4 בכל צינור. סדרו כמה שיותר שלבים ב-3 דקות!</div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
+<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🧪</div><h2>מיון צינורות</h2><div class="lb">לחצו על צינור ואז על צינור אחר כדי להעביר אליו את הצבע העליון (רק על אותו צבע או על צינור ריק).</div><div class="box" style="margin:10px 0"><div class="lb">מצב משחק:</div><div class="chips" id="modes"><button class="chip on" data-m="time">⏱ נגד השעון</button><button class="chip" data-m="zen">🧘 מסע רגוע</button><button class="chip" data-m="big">🧪 חמישה בצינור</button></div><div class="lb" id="mdesc" style="margin:8px 0 0"></div></div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
 <div class="ov" id="end"><div class="ovc"><h2 id="eT">נגמר</h2><div style="font-size:48px;font-weight:900;color:#ffd05a" id="eS"></div><p id="eM"></p><button class="btn" id="again">🔁 שוב</button><button class="btn alt" id="menu2">תפריט</button></div></div>
 <script src="../lib/real2d.js"></script>
 <script>
@@ -61,9 +61,15 @@ addEventListener('resize',resize);resize();
 addEventListener('keydown',e=>{keys[e.code]=1;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=0});
 function cpos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
 function holdBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();fn(1);b.classList.add('on')});for(const t of['pointerup','pointerleave','pointercancel'])b.addEventListener(t,e=>{fn(0);b.classList.remove('on')})}
-const BK='tubesort'+'_best';let best=+store.get(BK,0);$('#best').textContent=best;
+let mode='time';
+/* מצב השעון שומר את המפתח הישן, כדי שהשיאים שכבר נשברו לא יאבדו. */
+const MODES={time:{cap:4,secs:180,goal:0,lbl:'עד 4 בכל צינור. כמה שלבים תסדרו ב-3 דקות?'},zen:{cap:4,secs:0,goal:12,lbl:'12 שלבים בלי שעון בכלל — רק חשיבה, בקצב שלכם.'},big:{cap:5,secs:180,goal:0,lbl:'אותו שעון, אבל חמישה צבעים בכל צינור — צפוף יותר.'}};
+const bkey=m=>'tubesort_best'+(m==='time'?'':'_'+m);
+function showBest(){$('#best').textContent=+store.get(bkey(mode),0)}
+function pickMode(m){mode=m;document.querySelectorAll('#modes .chip').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('#mdesc').textContent=MODES[m].lbl;showBest()}
+document.querySelectorAll('#modes .chip').forEach(b=>b.onclick=()=>pickMode(b.dataset.m));pickMode('time');
 function endGame(title,score,msg,coins,dia){$('#eT').textContent=title;$('#eS').textContent=score;let m=msg||'';if(window.AG&&coins>0){AG.add(coins,dia||0);m+=' +'+coins+' 🪙'+(dia?' +'+dia+' 💎':'')}$('#eM').textContent=m;$('#end').classList.add('show')}
-function saveBest(s){if(s>best){best=s;store.set(BK,s);$('#best').textContent=s}}
+function saveBest(s){const k=bkey(mode);if(s>+store.get(k,0)){store.set(k,s);showBest()}}
 
 let hits=[],on=false;
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
@@ -74,23 +80,23 @@ function run(upd,drw,bg){let last=performance.now(),acc=0;const _bg=bg||'#111';l
 function wire(start){$('#go').onclick=()=>{$('#menu').classList.remove('show');start();on=true};$('#again').onclick=()=>{$('#end').classList.remove('show');start();on=true};$('#menu2').onclick=()=>{on=false;$('#end').classList.remove('show');$('#menu').classList.add('show')}}
 function over(title,score,msg,coins,dia,delay=600){on=false;window.__show=true;saveBest(score);setTimeout(()=>endGame(title,score,msg,coins,dia),delay)}
 
-let tubes,sel,lvl,sc,time,moves,msg,CS=['#ff4d6d','#ffd23f','#3ddc97','#4da8ff','#82d2ff','#ff8a3d','#6ae0e0','#e0e0e0'];
-function build(){const k=Math.min(8,3+Math.floor(lvl/2)),all=[];for(let c=0;c<k;c++)for(let i=0;i<4;i++)all.push(c);for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
-  tubes=[];for(let i=0;i<k;i++)tubes.push(all.slice(i*4,i*4+4));tubes.push([],[]);sel=-1;moves=0;if(solved())build()}
-function solved(){return tubes.every(t=>t.length===0||(t.length===4&&t.every(c=>c===t[0])))}
-function start(){lvl=0;sc=0;time=180*60;msg='';build()}
-function pour(a,b){const A=tubes[a],B=tubes[b];if(!A.length||B.length>=4)return false;const c=A[A.length-1];if(B.length&&B[B.length-1]!==c)return false;while(A.length&&A[A.length-1]===c&&B.length<4)B.push(A.pop());return true}
-function tap(i){if(!on)return;if(sel<0){if(tubes[i].length)sel=i}else if(sel===i)sel=-1;else{if(pour(sel,i)){moves++;tone(500,.06);if(solved()){sc+=100+Math.max(0,40-moves)*2;lvl++;msg='שלב '+lvl+' ✔';tone(900,.25);build()}}else tone(130,.08,'square');sel=-1}}
-function upd(){time--;if(time<=0)over('נגמר הזמן!',sc,'שלבים: '+lvl,Math.floor(sc/10),lvl>=4?1:0)}
+let tubes,sel,lvl,sc,time,moves,msg,CAP=4,LH=54,CS=['#ff4d6d','#ffd23f','#3ddc97','#4da8ff','#82d2ff','#ff8a3d','#6ae0e0','#e0e0e0'];
+function build(){const k=Math.min(8,3+Math.floor(lvl/2)),all=[];for(let c=0;c<k;c++)for(let i=0;i<CAP;i++)all.push(c);for(let i=all.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[all[i],all[j]]=[all[j],all[i]]}
+  tubes=[];for(let i=0;i<k;i++)tubes.push(all.slice(i*CAP,i*CAP+CAP));tubes.push([],[]);sel=-1;moves=0;if(solved())build()}
+function solved(){return tubes.every(t=>t.length===0||(t.length===CAP&&t.every(c=>c===t[0])))}
+function start(){const M=MODES[mode];CAP=M.cap;LH=Math.floor((230-12)/CAP);lvl=0;sc=0;time=M.secs*60;msg='';build()}
+function pour(a,b){const A=tubes[a],B=tubes[b];if(!A.length||B.length>=CAP)return false;const c=A[A.length-1];if(B.length&&B[B.length-1]!==c)return false;while(A.length&&A[A.length-1]===c&&B.length<CAP)B.push(A.pop());return true}
+function tap(i){if(!on)return;if(sel<0){if(tubes[i].length)sel=i}else if(sel===i)sel=-1;else{if(pour(sel,i)){moves++;tone(500,.06);if(solved()){sc+=100+Math.max(0,40-moves)*2;lvl++;msg='שלב '+lvl+' ✔';tone(900,.25);const G=MODES[mode].goal;if(G&&lvl>=G)return over('סיימתם את המסע!',sc,'כל 12 השלבים',Math.floor(sc/10),1);build()}}else tone(130,.08,'square');sel=-1}}
+function upd(){if(!MODES[mode].secs)return;time--;if(time<=0)over('נגמר הזמן!',sc,'שלבים: '+lvl,Math.floor(sc/10),lvl>=4?1:0)}
 function drw(){const n=tubes.length,w=64,g=Math.min(30,(W-80-n*w)/(n-1)||30),x0=(W-(n*w+(n-1)*g))/2;
   tubes.forEach((t,i)=>{const x=x0+i*(w+g),y=sel===i?110:140;ctx.strokeStyle=sel===i?'#ffd23f':'#cfe8ff';ctx.lineWidth=4;ctx.fillStyle='#ffffff14';rr(x,y,w,230,22);ctx.fill();ctx.stroke();
-    t.forEach((c,k)=>{const ly=y+230-6-(k+1)*54;
-      const lg=ctx.createLinearGradient(x+6,ly,x+6,ly+50);
+    t.forEach((c,k)=>{const ly=y+230-6-(k+1)*LH;
+      const lg=ctx.createLinearGradient(x+6,ly,x+6,ly+LH-4);
       lg.addColorStop(0,R2.lighten(CS[c],.34));lg.addColorStop(.45,CS[c]);lg.addColorStop(1,R2.darken(CS[c],.32));
-      ctx.fillStyle=lg;rr(x+6,ly,w-12,50,14);ctx.fill();
+      ctx.fillStyle=lg;rr(x+6,ly,w-12,LH-4,14);ctx.fill();
       ctx.save();ctx.globalAlpha=.3;ctx.fillStyle='#fff';rr(x+11,ly+3,w-22,8,4);ctx.fill();ctx.restore()});
     ctx.save();ctx.globalAlpha=.16;ctx.fillStyle='#fff';rr(x+7,y+8,10,214,6);ctx.fill();ctx.restore();hits.push({x,y:y,w,h:240,fn:()=>tap(i)})});
-  T('⭐ '+sc,90,28,26);T('שלב '+(lvl+1),W/2,28,22);T('⏱ '+Math.ceil(time/60),W-60,28,22);T(msg,W/2,76,26,'#7fff9f')}
+  T('⭐ '+sc,90,28,26);const G=MODES[mode].goal;T('שלב '+(lvl+1)+(G?' / '+G:''),W/2,28,22);T(MODES[mode].secs?'⏱ '+Math.ceil(time/60):'🧘 בלי שעון',W-70,28,22);T(msg,W/2,76,26,'#7fff9f')}
 wire(start);run(upd,drw,'#15304b');window.__s={step:upd,start:()=>{start();on=true},get on(){return on},get score(){return sc},get tubes(){return tubes},tap,get lvl(){return lvl}};
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
