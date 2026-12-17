@@ -593,27 +593,28 @@ fetch('games.json',{cache:'no-cache'}).then(function(r){return r.json()}).then(f
    site that makes a diamond pile worth having. */
 var BPRENDER=function(){};
 (function(){
+  var EN=window.AG_LANG==='en',T=function(h,e){return EN?e:h};
   var GOLDCOST=250;
   /* every tier: a free reward and a gold one. 5s give diamonds, 10s give a lot. */
   function reward(t,gold){
     var n=t+1;
     if(gold){
-      if(n%10===0)return{em:'💎',c:0,d:12,t:'12 יהלומים'};
-      if(n%5===0)return{em:'💎',c:0,d:5,t:'5 יהלומים'};
-      return{em:'🪙',c:120+n*14,d:0,t:(120+n*14)+' מטבעות'}}
-    if(n%10===0)return{em:'💎',c:0,d:4,t:'4 יהלומים'};
-    if(n%5===0)return{em:'🪙',c:160+n*8,d:0,t:(160+n*8)+' מטבעות'};
-    return{em:'🪙',c:45+n*5,d:0,t:(45+n*5)+' מטבעות'}}
+      if(n%10===0)return{em:'💎',c:0,d:12,t:T('12 יהלומים','12 diamonds')};
+      if(n%5===0)return{em:'💎',c:0,d:5,t:T('5 יהלומים','5 diamonds')};
+      return{em:'🪙',c:120+n*14,d:0,t:(120+n*14)+T(' מטבעות',' coins')}}
+    if(n%10===0)return{em:'💎',c:0,d:4,t:T('4 יהלומים','4 diamonds')};
+    if(n%5===0)return{em:'🪙',c:160+n*8,d:0,t:(160+n*8)+T(' מטבעות',' coins')};
+    return{em:'🪙',c:45+n*5,d:0,t:(45+n*5)+T(' מטבעות',' coins')}}
   function key(t,gold){return (gold?'g':'f')+t}
   function weekNo(){return AG.bpWeekNo()}
   /* the weekly set, drawn from the date so everyone gets the same three */
   var WK=[
-    {k:'games',t:'שחקו ב-12 משחקים שונים',n:12,xp:260,f:function(a){return a.games}},
-    {k:'rec',  t:'שברו 8 שיאים אישיים',    n:8, xp:300,f:function(a){return a.rec}},
-    {k:'coin', t:'אספו 2,500 מטבעות',      n:2500,xp:280,f:function(a){return a.coin}},
-    {k:'days', t:'היכנסו 5 ימים השבוע',    n:5, xp:240,f:function(a){return a.days}},
-    {k:'time', t:'שחקו 60 דקות',           n:60,xp:260,f:function(a){return a.min}},
-    {k:'daily',t:'סיימו 3 ימים של משימות',  n:3, xp:320,f:function(a){return a.daily}}];
+    {k:'games',t:T('שחקו ב-12 משחקים שונים','Play 12 different games'),n:12,xp:260,f:function(a){return a.games}},
+    {k:'rec',  t:T('שברו 8 שיאים אישיים','Beat 8 personal bests'),    n:8, xp:300,f:function(a){return a.rec}},
+    {k:'coin', t:T('אספו 2,500 מטבעות','Collect 2,500 coins'),      n:2500,xp:280,f:function(a){return a.coin}},
+    {k:'days', t:T('היכנסו 5 ימים השבוע','Visit on 5 days this week'),    n:5, xp:240,f:function(a){return a.days}},
+    {k:'time', t:T('שחקו 60 דקות','Play for 60 minutes'),           n:60,xp:260,f:function(a){return a.min}},
+    {k:'daily',t:T('סיימו 3 ימים של משימות','Finish all daily missions on 3 days'),  n:3, xp:320,f:function(a){return a.daily}}];
   function pickWeek(){
     var h=2166136261,str='w'+weekNo();
     for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
@@ -627,8 +628,9 @@ var BPRENDER=function(){};
     return {games:(w.g||[]).length,rec:+w.rec||0,coin:+w.coin||0,
       min:Math.floor((+w.min||0)/60),days:(w.days||[]).length,daily:+w.daily||0,_w:w}}
   function fmtLeft(ms){
-    if(ms<=0)return 'העונה נגמרה';
+    if(ms<=0)return T('העונה נגמרה','The season is over');
     var d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60;
+    if(EN)return d?(d+(d===1?' day':' days')+' and '+h+(h===1?' hour':' hours')+' left'):(h+':'+String(m).padStart(2,'0')+' left');
     return d?('נשארו '+d+(d===1?' יום':' ימים')+' ו-'+h+' שעות'):('נשארו '+h+':'+String(m).padStart(2,'0'));}
   function render(){
     if(!window.AG||!AG.bp)return;
@@ -636,9 +638,9 @@ var BPRENDER=function(){};
     $('bpChip').textContent=p.tier;
     $('bpClock').textContent='⏳ '+fmtLeft(AG.bpEnds()-Date.now());
     $('bpFill').style.width=(p.need?Math.round(p.into/p.need*100):100)+'%';
-    $('bpSub').textContent='דרגה \u2066'+p.tier+' / '+N+'\u2069'+
-      (p.need?(' · עוד '+(p.need-p.into)+' XP לדרגה הבאה'):' · הגעתם לסוף!');
-    $('bpGoldLbl').textContent=o.gold?'👑 מסלול זהב (פתוח)':'👑 מסלול זהב (נעול)';
+    $('bpSub').textContent=T('דרגה ','Tier ')+'\u2066'+p.tier+' / '+N+'\u2069'+
+      (p.need?(EN?(' · '+(p.need-p.into)+' XP to the next tier'):(' · עוד '+(p.need-p.into)+' XP לדרגה הבאה')):T(' · הגעתם לסוף!',' · You reached the end!'));
+    $('bpGoldLbl').textContent=o.gold?T('👑 מסלול זהב (פתוח)','👑 Gold track (unlocked)'):T('👑 מסלול זהב (נעול)','👑 Gold track (locked)');
     var tr=$('bpTrack');tr.textContent='';
     for(var t=0;t<N;t++)(function(t){
       var col=document.createElement('div');col.className='bpCol'+(t===p.tier?' now':'');
@@ -661,13 +663,13 @@ var BPRENDER=function(){};
     var buy=$('bpBuy');buy.textContent='';
     if(!o.gold){
       var b=document.createElement('button');b.className='mb';
-      b.textContent='👑 לפתוח את מסלול הזהב · '+GOLDCOST+' 💎';
+      b.textContent=T('👑 לפתוח את מסלול הזהב · ','👑 Unlock the gold track · ')+GOLDCOST+' 💎';
       b.onclick=function(){
-        if(AG.diamonds()<GOLDCOST){alert('צריך '+GOLDCOST+' 💎 ויש לכם '+AG.diamonds()+'.');return}
-        if(!confirm('לפתוח את מסלול הזהב לעונה הזאת תמורת '+GOLDCOST+' 💎?'))return;
+        if(AG.diamonds()<GOLDCOST){alert(EN?('You need '+GOLDCOST+' 💎 and you have '+AG.diamonds()+'.'):('צריך '+GOLDCOST+' 💎 ויש לכם '+AG.diamonds()+'.'));return}
+        if(!confirm(EN?('Unlock the gold track for this season for '+GOLDCOST+' 💎?'):('לפתוח את מסלול הזהב לעונה הזאת תמורת '+GOLDCOST+' 💎?')))return;
         if(!AG.spend(0,GOLDCOST))return;
         var cur=AG.bp();cur.gold=1;AG.bpPut(cur);render();
-        alert('מסלול הזהב נפתח! כל הפרסים שכבר עברתם מחכים לכם.')};
+        alert(T('מסלול הזהב נפתח! כל הפרסים שכבר עברתם מחכים לכם.','The gold track is unlocked! All the rewards you already passed are waiting for you.'))};
       buy.append(b)}
     /* weekly missions */
     var a=acc(),wk=$('bpWk');wk.textContent='';
@@ -677,9 +679,9 @@ var BPRENDER=function(){};
       var em=document.createElement('span');em.style.fontSize='21px';em.textContent=done?'✅':'📌';
       var bb=document.createElement('b');bb.textContent=m.t;
       var pr=document.createElement('span');pr.className='p';
-      pr.textContent='\u2066'+have.toLocaleString('he-IL')+' / '+m.n.toLocaleString('he-IL')+'\u2069 · '+m.xp+' XP';
+      pr.textContent='\u2066'+have.toLocaleString(EN?'en-US':'he-IL')+' / '+m.n.toLocaleString(EN?'en-US':'he-IL')+'\u2069 · '+m.xp+' XP';
       var btn=document.createElement('button');
-      btn.textContent=done?'נאסף':ok?'קחו XP':'בתהליך';btn.disabled=done||!ok;
+      btn.textContent=done?T('נאסף','Collected'):ok?T('קחו XP','Take XP'):T('בתהליך','In progress');btn.disabled=done||!ok;
       btn.onclick=function(){var cur=AG.bp();
         if(cur.wk.done.indexOf(m.k)>=0)return;
         cur.wk.done.push(m.k);AG.bpPut(cur);AG.bpAdd(m.xp);render()};
@@ -697,21 +699,22 @@ var BPRENDER=function(){};
    inside the games themselves (ag_q), so this only reads and pays out. */
 var QRENDER=function(){};
 (function(){
+  var EN=window.AG_LANG==='en',T=function(h,e){return EN?e:h};
   var KS='ag_qstreak',QDAY='';
   function mk(k,i,t,n,f,c,d){return{k:k,i:i,t:t,n:n,f:f,r:[c,d]}}
   var MIN=function(q){return Math.floor(q.sec/60)},GAMES=function(q){return q.g.length},
       REC=function(q){return q.rec},COIN=function(q){return q.coin};
   var TIER=[
-    [mk('games','🎮','שחקו ב-3 משחקים שונים',3,GAMES,40,0),
-     mk('time','⏱️','שחקו 10 דקות',10,MIN,40,0),
-     mk('coin','🪙','אספו 150 מטבעות',150,COIN,40,0),
+    [mk('games','🎮',T('שחקו ב-3 משחקים שונים','Play 3 different games'),3,GAMES,40,0),
+     mk('time','⏱️',T('שחקו 10 דקות','Play for 10 minutes'),10,MIN,40,0),
+     mk('coin','🪙',T('אספו 150 מטבעות','Collect 150 coins'),150,COIN,40,0),
      mk('spot','⭐','',1,function(q){return q.g.indexOf(QDAY)>=0?1:0},50,0)],
-    [mk('rec','🏆','שברו שיא אישי אחד',1,REC,80,1),
-     mk('games','🎲','שחקו ב-5 משחקים שונים',5,GAMES,80,1),
-     mk('time','⌛','שחקו 20 דקות',20,MIN,80,1)],
-    [mk('rec','👑','שברו 3 שיאים אישיים',3,REC,150,2),
-     mk('games','🚀','שחקו ב-8 משחקים שונים',8,GAMES,150,2),
-     mk('coin','💰','אספו 400 מטבעות',400,COIN,150,2)]];
+    [mk('rec','🏆',T('שברו שיא אישי אחד','Beat one personal best'),1,REC,80,1),
+     mk('games','🎲',T('שחקו ב-5 משחקים שונים','Play 5 different games'),5,GAMES,80,1),
+     mk('time','⌛',T('שחקו 20 דקות','Play for 20 minutes'),20,MIN,80,1)],
+    [mk('rec','👑',T('שברו 3 שיאים אישיים','Beat 3 personal bests'),3,REC,150,2),
+     mk('games','🚀',T('שחקו ב-8 משחקים שונים','Play 8 different games'),8,GAMES,150,2),
+     mk('coin','💰',T('אספו 400 מטבעות','Collect 400 coins'),400,COIN,150,2)]];
   function seed(){var s=AG.today(),h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
   /* one mission per tier, never two of the same kind */
   function pick(){
@@ -722,7 +725,7 @@ var QRENDER=function(){};
     return out}
   function ldS(){try{var o=JSON.parse(localStorage.getItem(KS)||'null');return o&&typeof o==='object'?{d:o.d||'',n:+o.n||0}:{d:'',n:0}}catch(e){return{d:'',n:0}}}
   function yesterday(){var t=new Date(Date.now()-864e5);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
-  function days(n){return n===1?'יום אחד':n===2?'יומיים':n+' ימים'}
+  function days(n){if(EN)return n===1?'1 day':n+' days';return n===1?'יום אחד':n===2?'יומיים':n+' ימים'}
   function render(){
     var box=$('qBox'),L=$('qList');if(!box||!window.AG||!AG.quests)return;
     if(!LIST.length)return;
@@ -731,7 +734,7 @@ var QRENDER=function(){};
     var q=AG.quests(),ms=pick(),st=ldS(),allDone=true;
     L.textContent='';
     ms.forEach(function(m){
-      var txt=m.k==='spot'?('שחקו ב'+dayName+' – משחק היום'):m.t;
+      var txt=m.k==='spot'?(EN?('Play '+dayName+' – game of the day'):('שחקו ב'+dayName+' – משחק היום')):m.t;
       var have=Math.min(m.f(q),m.n),ok=have>=m.n,got=q.done.indexOf(m.k+m.n)>=0;
       if(!got)allDone=false;
       var r=document.createElement('div');r.className='qr'+(got?' ok':'');
@@ -740,10 +743,10 @@ var QRENDER=function(){};
       var t=document.createElement('div');t.className='qt';t.textContent=txt;
       var p=document.createElement('div');p.className='qp';var pi=document.createElement('i');pi.style.width=Math.round(have/m.n*100)+'%';p.append(pi);
       var n=document.createElement('div');n.className='qn';
-      n.textContent='\u2066'+have+' / '+m.n+'\u2069 · פרס '+m.r[0]+' 🪙'+(m.r[1]?' + '+m.r[1]+' 💎':'');
+      n.textContent='\u2066'+have+' / '+m.n+'\u2069 · '+T('פרס ','Reward ')+m.r[0]+' 🪙'+(m.r[1]?' + '+m.r[1]+' 💎':'');
       mid.append(t,p,n);
       var b=document.createElement('button');b.className='qb';
-      b.textContent=got?'נאסף':ok?'קחו את הפרס':'בתהליך';b.disabled=got||!ok;
+      b.textContent=got?T('נאסף','Collected'):ok?T('קחו את הפרס','Take the reward'):T('בתהליך','In progress');b.disabled=got||!ok;
       b.onclick=function(){var cur=AG.quests();if(cur.done.indexOf(m.k+m.n)>=0)return;
         cur.done.push(m.k+m.n);AG.questPut(cur);AG.add(m.r[0],m.r[1]);
         if(AG.bpAdd)AG.bpAdd(30);render()};
@@ -754,11 +757,11 @@ var QRENDER=function(){};
       try{localStorage.setItem(KS,JSON.stringify(s2))}catch(e){}
       var bd=1+(s2.n%7===0?3:0);AG.add(100,bd);
       if(AG.bpAdd){AG.bpAdd(90);AG.bpWeek(function(w){w.daily=(+w.daily||0)+1})}
-      setTimeout(function(){alert('סיימתם את כל המשימות של היום! 🎉\n+100 🪙 ו-'+bd+' 💎\nרצף משימות: '+days(s2.n));render()},80);
+      setTimeout(function(){alert(EN?('You finished all of today\'s missions! 🎉\n+100 🪙 and '+bd+' 💎\nMission streak: '+days(s2.n)):('סיימתם את כל המשימות של היום! 🎉\n+100 🪙 ו-'+bd+' 💎\nרצף משימות: '+days(s2.n)));render()},80);
       return}
     st=ldS();
     var live=st.d===AG.today()||st.d===yesterday()?st.n:0;
-    $('qStreak').textContent=live?'🔥 רצף '+days(live):'🔥 התחילו רצף';
+    $('qStreak').textContent=live?(EN?'🔥 '+days(live)+' streak':'🔥 רצף '+days(live)):T('🔥 התחילו רצף','🔥 Start a streak');
     box.hidden=false}
   QRENDER=render;
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')render()});
