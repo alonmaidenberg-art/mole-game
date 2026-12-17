@@ -148,6 +148,7 @@
     if(/\/englishbot\//.test(location.pathname))d.style.bottom='calc(max(8px,env(safe-area-inset-bottom)) + 48px)';
     else if(/\/(chess|impostor|game2048)\//.test(location.pathname))
       d.style.cssText='position:relative;width:max-content;max-width:92vw;margin:14px auto calc(60px + env(safe-area-inset-bottom));text-align:center;font:10px/1.2 system-ui,Arial,sans-serif;color:#fff;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:8px;opacity:.75;pointer-events:none;direction:rtl';
+    try{if(localStorage.getItem('ag_lang')==='en')d.style.direction='ltr'}catch(e){}
     document.body.appendChild(d);
   }
   if(document.body)sig();else addEventListener('DOMContentLoaded',sig);
