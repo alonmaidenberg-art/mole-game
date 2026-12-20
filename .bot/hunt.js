@@ -83,6 +83,14 @@ function probeSrc(names) {
           ents[k] = o;
           continue;
         }
+        /* משחק תלת-ממד שמסתכל מלמעלה מחזיק את המיקום ב-x וב-z, בלי y
+           בכלל — הכדור ב"מיני גולף" הוא {x,z,vx,vz}. בלי זה הוא נראה
+           כאילו אין בו ישות אחת, והבוט בודק במקומו את הסמן ומדווח
+           "אי אפשר לזוז". מישור המשחק שם הוא x-z, אז z הוא הציר השני. */
+        if (typeof x === 'number' && typeof z === 'number') {
+          ents[k] = { x: x, y: z, xz: true };
+          continue;
+        }
         /* גוף שבנוי מנקודות ואין לו מיקום משלו — למשל הרכב ב"נהיגה מטורפת",
            שמורכב מגלגלים. לוקחים את הממוצע שלהן. */
         try {
@@ -456,7 +464,16 @@ async function hunt(browser, game) {
       /* הסמן עצמו הוא הקלט, לא תגובה לקלט — הוא זז תמיד ולכן היה מסתיר
          בדיוק את המשחקים שבהם אי אפשר לזוז. */
       const CURSOR = /^(mouse|ptr|pointer|cursor|touch|stick|aim|cam|camera|view|scroll|drag)$/i;
-      const keys = Object.keys(last.ents).filter(k => !CURSOR.test(k));
+      /* רשימת השמות נבנתה מהדגימה האחרונה בלבד, וישות שנעלמת לרגע נפלה
+         ממנה: הכדור בטניס שולחן הוא null בין נקודה לנקודה. מה שנשאר אז
+         הוא וקטור עזר שיושב על (0,0) מתחילת הבדיקה ועד סופה, וכעד יחיד
+         הוא "לא זז" — וכך משחק תקין הוכרז כמשותק. אוספים כל שם שנראה
+         במהלך הבדיקה, ופוסלים ישות שלא יצאה מ-(0,0) אף פעם, כי זה
+         וקטור עזר ולא מצב משחק. */
+      const seen = new Set();
+      for (const s2 of samples) for (const k of Object.keys(s2.ents)) seen.add(k);
+      const keys = [...seen].filter(k => !CURSOR.test(k)).filter(k =>
+        samples.some(s2 => s2.ents[k] && (s2.ents[k].x !== 0 || s2.ents[k].y !== 0)));
       const nums = last.nums || {};
       const W = nums.W || nums.MAPW || nums.GW || nums.WORLD;
       const H = nums.H || nums.MAPH || nums.GH;
@@ -487,7 +504,9 @@ async function hunt(browser, game) {
         /* יציאה מגבולות המפה — זה הבאג של "אפשר לטוס מעל ההרים".
            נבדק רק על מי שמגיב לקלט, ורק בזמן הדחיפה לקירות, כדי שישות
            אחרת שמסתובבת מחוץ למסך לא תיחשב בטעות. */
-        if (W && H && (k === bestName || k === 'P' || k === 'me' || k === 'player')) {
+        /* בדיקת הגבולות מניחה שהמיקום והמפה נמדדים באותן יחידות. ישות
+           x-z נמדדת במטרים ו-W,H בפיקסלים, אז אין מה להשוות ביניהם. */
+        if (W && H && !trail[0].xz && (k === bestName || k === 'P' || k === 'me' || k === 'player')) {
           /* בכמה משחקים W ו-H הם מספר המשבצות ולא פיקסלים. אם המיקום גדול
              בהרבה מהמפה, היחידות לא תואמות ואין מה להשוות. */
           const far = Math.max(...trail.map(pt => Math.max(Math.abs(pt.x), Math.abs(pt.y))));
@@ -523,9 +542,25 @@ async function hunt(browser, game) {
         for (let i = 1; i < tr.length; i++)
           anyMotion += Math.abs(tr[i].x - tr[i-1].x) + Math.abs(tr[i].y - tr[i-1].y);
       }
-      if (keys.length && started && bestResponse < 3 && anyMotion < 6)
+      /* הסף נמדד ביחידות של המשחק עצמו, לא בפיקסלים. במשחק דו-ממדי
+         המיקום נשמר בפיקסלים (מאות), ובמשחק תלת-ממדי במטרים (יחידות
+         בודדות) — שם כדור שחוצה את כל המסלול זז "1.5", פחות מהסף הקבוע
+         של 6, ולכן כל משחק תלת-ממד נראה כאילו השליטה שלו מתה. מודדים
+         את גודל היחידות מהקואורדינטות עצמן ומכוונים את הסף לפיהן.
+         במשחק פיקסלים היחס יוצא 1 והסף נשאר בדיוק כמו קודם. */
+      let span = 0;
+      for (const k of keys)
+        for (const s2 of samples) {
+          const e = s2.ents[k];
+          if (e && isFinite(e.x) && isFinite(e.y))
+            span = Math.max(span, Math.abs(e.x), Math.abs(e.y));
+        }
+      const unit = span > 0 ? Math.min(1, span / 400) : 1;
+
+      if (keys.length && started && bestResponse < 3 * unit && anyMotion < 6 * unit)
         add('high', 'אי אפשר לזוז — שום דבר לא הגיב לקלט',
-          'נבדקו ' + keys.length + ' משתנים; תזוזה כוללת ' + Math.round(anyMotion) + ' פיקסלים');
+          'נבדקו ' + keys.length + ' משתנים; תזוזה כוללת ' +
+          (unit < 1 ? anyMotion.toFixed(2) + ' יחידות' : Math.round(anyMotion) + ' פיקסלים'));
     } else if (started && await page.locator('canvas').count()) {
       add('low', 'לא מצאתי מצב משחק לבדוק', '');
     }
