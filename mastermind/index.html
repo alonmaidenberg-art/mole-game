@@ -47,7 +47,7 @@ body{overflow:hidden;position:fixed;inset:0;width:100%;background:#0e2338}
 <body>
 <canvas id="cv"></canvas><div id="hud"></div>
 <div id="rot">📱↔️<br>סובבו את הטלפון לרוחב</div>
-<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🧠</div><h2>מאסטרמיינד</h2><div class="lb">נחשו את קוד 4 הצבעים ב-10 ניסיונות. עיגול שחור = צבע נכון במקום נכון, לבן = צבע נכון במקום אחר</div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
+<div class="ov show" id="menu"><div class="ovc" style="max-width:440px"><div style="font-size:56px">🧠</div><h2>מאסטרמיינד</h2><div class="lb">נחשו את קוד הצבעים ב-10 ניסיונות. עיגול שחור = צבע נכון במקום נכון, לבן = צבע נכון במקום אחר</div><div class="lb" style="margin-top:10px">אורך הקוד</div><div class="chips" id="df"><button class="chip" data-n="3">😀 קל<br><span style="font-weight:600;font-size:13px;opacity:.8">3 צבעים</span></button><button class="chip on" data-n="4">🙂 רגיל<br><span style="font-weight:600;font-size:13px;opacity:.8">4 צבעים</span></button><button class="chip" data-n="5">😤 קשה<br><span style="font-weight:600;font-size:13px;opacity:.8">5 צבעים</span></button></div><button class="btn" id="go">▶ שחק</button><div style="opacity:.8;margin-top:10px;font-size:15px">שיא: <b id="best">0</b></div></div></div>
 <div class="ov" id="end"><div class="ovc"><h2 id="eT">נגמר</h2><div style="font-size:48px;font-weight:900;color:#ffd05a" id="eS"></div><p id="eM"></p><button class="btn" id="again">🔁 שוב</button><button class="btn alt" id="menu2">תפריט</button></div></div>
 <script>
 'use strict';
@@ -60,7 +60,7 @@ addEventListener('resize',resize);resize();
 addEventListener('keydown',e=>{keys[e.code]=1;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});addEventListener('keyup',e=>{keys[e.code]=0});
 function cpos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
 function holdBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();fn(1);b.classList.add('on')});for(const t of['pointerup','pointerleave','pointercancel'])b.addEventListener(t,e=>{fn(0);b.classList.remove('on')})}
-const BK='mastermind'+'_best';let best=+store.get(BK,0);$('#best').textContent=best;
+let BK='mastermind'+'_best';let best=+store.get(BK,0);$('#best').textContent=best;
 function endGame(title,score,msg,coins,dia){$('#eT').textContent=title;$('#eS').textContent=score;let m=msg||'';if(window.AG&&coins>0){AG.add(coins,dia||0);m+=' +'+coins+' 🪙'+(dia?' +'+dia+' 💎':'')}$('#eM').textContent=m;$('#end').classList.add('show')}
 function saveBest(s){if(s>best){best=s;store.set(BK,s);$('#best').textContent=s}}
 
@@ -74,15 +74,26 @@ function wire(start){$('#go').onclick=()=>{$('#menu').classList.remove('show');s
 function over(title,score,msg,coins,dia,delay=600){on=false;window.__show=true;saveBest(score);setTimeout(()=>endGame(title,score,msg,coins,dia),delay)}
 
 const CL=['#ff5a6e','#ffd05a','#5ff7d6','#7a9bff','#91d7ff','#ff9f2e'];let code,rows,cur;
-function start(){code=[0,0,0,0].map(()=>Math.floor(Math.random()*6));rows=[];cur=[-1,-1,-1,-1]}
-function ev(g){let b=0,w=0;const c=code.slice(),h=g.slice();for(let i=0;i<4;i++)if(h[i]===c[i]){b++;c[i]=h[i]=-9}for(let i=0;i<4;i++){const k=c.indexOf(h[i]);if(h[i]>=0&&k>=0){w++;c[k]=-9}}return[b,w]}
-function sub(){if(cur.includes(-1))return;const r=ev(cur);rows.push({g:cur.slice(),r});tone(500,.08);cur=[-1,-1,-1,-1];if(r[0]===4)over('פיצחת! 🏆',11-rows.length,'ב-'+rows.length+' ניסיונות',40-rows.length*3,rows.length<=5?1:0);else if(rows.length>=10)over('לא הצלחת',0,'הקוד היה: '+code.map(i=>['אדום','צהוב','טורקיז','כחול','סגול','כתום'][i]).join(', '),3,0)}
+/* שלוש דרגות קושי, ואותם ששת הצבעים בכולן — מה שמשתנה הוא אורך הקוד.
+   השיא נשמר בנפרד לכל דרגה, אחרת שיא שהושג בקל היה מחליף את השיא
+   ברגיל. הדרגה הרגילה נשארת על המפתח המקורי, כדי שהשיא הקיים לא ילך. */
+let N=4;
+function setDiff(k){N=k;BK='mastermind_best'+(k===4?'':k);best=+store.get(BK,0);$('#best').textContent=best}
+[...$('#df').children].forEach(b=>b.onclick=()=>{setDiff(+b.dataset.n);[...$('#df').children].forEach(k=>k.classList.toggle('on',k===b))});
+function start(){code=Array.from({length:N},()=>Math.floor(Math.random()*6));rows=[];cur=Array(N).fill(-1)}
+function ev(g){let b=0,w=0;const c=code.slice(),h=g.slice();for(let i=0;i<N;i++)if(h[i]===c[i]){b++;c[i]=h[i]=-9}for(let i=0;i<N;i++){const k=c.indexOf(h[i]);if(h[i]>=0&&k>=0){w++;c[k]=-9}}return[b,w]}
+function sub(){if(cur.includes(-1))return;const r=ev(cur);rows.push({g:cur.slice(),r});tone(500,.08);cur=Array(N).fill(-1);if(r[0]===N)over('פיצחת! 🏆',11-rows.length,'ב-'+rows.length+' ניסיונות',40-rows.length*3,rows.length<=5?1:0);else if(rows.length>=10)over('לא הצלחת',0,'הקוד היה: '+code.map(i=>['אדום','צהוב','טורקיז','כחול','סגול','כתום'][i]).join(', '),3,0)}
 function upd(){}
-function drw(){for(let r=0;r<10;r++){const y=18+r*38;T(String(r+1),24,y+16,14,'#ffffff77');for(let i=0;i<4;i++){const row=rows[r];ctx.fillStyle=row?CL[row.g[i]]:(r===rows.length&&cur[i]>=0?CL[cur[i]]:'#ffffff18');ctx.beginPath();ctx.arc(70+i*44,y+16,15,0,7);ctx.fill();if(r===rows.length&&!row)hits.push({x:55+i*44,y:y,w:30,h:32,fn:()=>{cur[i]=-1}})}
-    if(rows[r]){const [b,w]=rows[r].r;for(let k=0;k<4;k++){ctx.fillStyle=k<b?'#111':k<b+w?'#fff':'#ffffff22';ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(270+(k%2)*18,y+8+Math.floor(k/2)*16,6,0,7);ctx.fill();if(k<b)ctx.stroke()}}}
+function drw(){
+  /* בקוד של חמישה העיגולים צפופים יותר, ועיגולי התשובה נערכים בשלוש
+     עמודות במקום שתיים כדי שהשורה השנייה לא תיכנס לשורה שמתחתיה.
+     בשלוש וארבע המספרים יוצאים בדיוק כמו קודם. */
+  const sp=N>=5?40:44,fc=N>=5?3:2;
+  for(let r=0;r<10;r++){const y=18+r*38;T(String(r+1),24,y+16,14,'#ffffff77');for(let i=0;i<N;i++){const row=rows[r];ctx.fillStyle=row?CL[row.g[i]]:(r===rows.length&&cur[i]>=0?CL[cur[i]]:'#ffffff18');ctx.beginPath();ctx.arc(70+i*sp,y+16,15,0,7);ctx.fill();if(r===rows.length&&!row)hits.push({x:55+i*sp,y:y,w:30,h:32,fn:()=>{cur[i]=-1}})}
+    if(rows[r]){const [b,w]=rows[r].r;for(let k=0;k<N;k++){ctx.fillStyle=k<b?'#111':k<b+w?'#fff':'#ffffff22';ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(270+(k%fc)*18,y+8+Math.floor(k/fc)*16,6,0,7);ctx.fill();if(k<b)ctx.stroke()}}}
   T('בחרו צבעים:',W-200,60,20);CL.forEach((c,i)=>{const x=W-330+(i%3)*100,y=90+Math.floor(i/3)*70;ctx.fillStyle=c;ctx.beginPath();ctx.arc(x+35,y+25,26,0,7);ctx.fill();hits.push({x,y,w:70,h:60,fn:()=>{const k=cur.indexOf(-1);if(k>=0){cur[k]=i;tone(400+i*60,.05)}}})});
-  B(W-330,250,140,50,'#2a8a5a','אישור',sub,22);B(W-180,250,140,50,'#555','מחק',()=>{cur=[-1,-1,-1,-1]},20)}
-wire(start);run(upd,drw,'#12263a');window.__s={step:upd,start:()=>{start();on=true},get on(){return on},get code(){return code},set cur(v){cur=v},sub,get rows(){return rows}};
+  B(W-330,250,140,50,'#2a8a5a','אישור',sub,22);B(W-180,250,140,50,'#555','מחק',()=>{cur=Array(N).fill(-1)},20)}
+wire(start);run(upd,drw,'#12263a');window.__s={step:upd,start:()=>{start();on=true},get on(){return on},get code(){return code},set cur(v){cur=v},sub,get rows(){return rows},get N(){return N},setDiff};
 
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
