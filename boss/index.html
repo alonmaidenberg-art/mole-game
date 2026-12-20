@@ -42,6 +42,30 @@ body{overflow:hidden;position:fixed;inset:0;width:100%;background:#0d0826}
 .tb{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;width:74px;height:74px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(20,12,60,.55);color:#fff;font-size:26px;font-weight:900;touch-action:none;display:none}
 .tb.on{background:rgba(255,160,40,.85)}
 #rot{position:fixed;inset:0;background:#120a2c;z-index:50;display:none;align-items:center;justify-content:center;text-align:center;font-size:24px;font-weight:800;padding:20px}@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+
+/* ---- שורת הכפתורים למעלה ----
+   בכל שאר המשחקים theme.css מגדיל את השורה הזאת מ-34px ל-42px, כי אצבע
+   היא בערך 7 מ"מ וב-34px לחיצה על "בית" נוחתת על "שפה". hub.js לא טוען
+   את theme.css בדף הזה בכוונה — לשלבי הבוס יש מראה משלהם ולא רוצים
+   שערכות החנות יצבעו אותם — ולכן הכפתורים כאן נשארו קטנים. מעתיקים לכאן
+   רק את המידה והמרווח, בלי שום צבע, כדי שהמראה של הבוס לא ישתנה. */
+body>a[aria-label="חזרה לכל המשחקים"],
+body>button[aria-label="fun modes"],
+body>button[aria-label="online"],
+body>button[aria-label="fullscreen"],
+body>button[aria-label="shop"],
+body>button[aria-label="admin"]{
+  width:42px!important;height:42px!important;font-size:19px!important}
+body>#ag-lang{
+  height:42px!important;min-width:42px!important;border-radius:21px!important;
+  font-size:14px!important}
+body>a[aria-label="חזרה לכל המשחקים"]{left:6px!important}
+body>#ag-lang{left:54px!important}
+body>button[aria-label="fun modes"]{left:102px!important}
+body>button[aria-label="online"]{left:150px!important}
+body>button[aria-label="fullscreen"]{left:198px!important}
+body>button[aria-label="shop"]{left:246px!important}
+body>button[aria-label="admin"]{left:294px!important}
 </style>
 </head>
 <body>
