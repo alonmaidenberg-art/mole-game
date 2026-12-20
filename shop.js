@@ -36,7 +36,16 @@
     requestAnimationFrame(function(){d.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.4) rotate('+(Math.random()*360)+'deg)';d.style.opacity='0'});setTimeout(function(){d.remove()},860)}
   function eqfx(grp){var o=rd(),id=o.eq[grp];if(id===undefined){id=grp==='trail'?(o.own.trail?'trail':''):(o.own.burst?'burst':'')}if(!id||(!o.own[id]&&!(isAdm()&&/^a_/.test(id))))return '';var it=ITEMS.filter(function(x){return x.id===id})[0];return it?it.fx:''}
   addEventListener('pointermove',function(e){var f=eqfx('trail');if(!f)return;var n=Date.now();if(n-last<60)return;last=n;spark(e.clientX,e.clientY,false,f==='rtrail'?'r':f==='ftrail'?'f':f==='btrail'?'b':'s')},{passive:true});
-  addEventListener('pointerdown',function(e){var f=eqfx('click');if(!f)return;for(var i=0;i<(f==='confetti'?14:9);i++)spark(e.clientX,e.clientY,true,f==='confetti'?'c':'s')},{passive:true});
+  /* גל הלם: טבעת אור אחת שמתפשטת מנקודת המגע, ואחריה עוד שתיים.
+     זו צורה אחת ולא ענן חלקיקים, אז היא לא עוברת דרך spark. */
+  function ring(x,y){for(var i=0;i<3;i++)(function(k){setTimeout(function(){
+    var d=document.createElement('div');
+    d.style.cssText='position:fixed;left:'+x+'px;top:'+y+'px;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:3px solid rgba(150,232,255,.95);box-shadow:0 0 14px rgba(120,210,255,.85),inset 0 0 10px rgba(255,255,255,.5);z-index:2147482500;pointer-events:none;opacity:.95;transition:transform .55s cubic-bezier(.22,.7,.3,1),opacity .55s';
+    document.body.appendChild(d);
+    requestAnimationFrame(function(){d.style.transform='scale(9)';d.style.opacity='0'});
+    setTimeout(function(){d.remove()},640);
+  },k*90)})(i)}
+  addEventListener('pointerdown',function(e){var f=eqfx('click');if(!f)return;if(f==='shock'){ring(e.clientX,e.clientY);return}for(var i=0;i<(f==='confetti'?14:9);i++)spark(e.clientX,e.clientY,true,f==='confetti'?'c':'s')},{passive:true});
   /* timed items */
   function tick(){var o=rd();if((o.until.slow||0)>Date.now()){if(window.AG&&AG.setScale&&!tick.s){tick.s=1;tick.prev=ls('ag_scale');AG.setScale(.5)}}else if(tick.s){tick.s=0;if(window.AG&&AG.setScale)AG.setScale(+tick.prev||1)}}
   setInterval(tick,1000);tick();
