@@ -47,12 +47,19 @@ body{position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none
 #gammo small{font-size:15px;opacity:.7}
 
 #slots{position:absolute;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:6px;flex-direction:row-reverse}
-.slot{width:46px;height:44px;border-radius:11px;background:rgba(8,16,28,.72);
+.slot{width:50px;height:46px;border-radius:11px;background:rgba(8,16,28,.72);
   border:2px solid rgba(255,255,255,.22);display:flex;flex-direction:column;align-items:center;
   justify-content:center;font:900 10px system-ui;gap:1px;pointer-events:auto;cursor:pointer}
 .slot.on{border-color:#ffd23f;background:rgba(60,42,8,.86);box-shadow:0 0 12px rgba(255,210,63,.5)}
+.slot{position:relative;overflow:hidden}
 .slot em{font-style:normal;font-size:19px;line-height:1}
-.slot u{text-decoration:none;opacity:.75;font-size:9px}
+.slot em.mt{display:block;width:16px;height:16px;border-radius:5px;
+  border:2px dashed rgba(255,255,255,.3)}
+.slot u{position:absolute;inset:auto 3px 2px auto;text-decoration:none;opacity:.6;font-size:9px}
+.slot img{width:40px;height:22px;object-fit:contain;image-rendering:auto}
+.slot s{position:absolute;inset:auto auto 2px 4px;text-decoration:none;font-size:11px;
+  font-weight:900;color:#ffd23f}
+.slot b{position:absolute;inset:auto 0 0 0;height:3px}
 
 #feed{position:absolute;right:14px;top:calc(max(8px,env(safe-area-inset-top)) + 52px);width:min(260px,52vw);
   display:flex;flex-direction:column;gap:4px;align-items:flex-end}
@@ -166,9 +173,15 @@ table.res td:last-child{font-weight:900;text-align:left}
   #feed{width:min(148px,40vw)}
   .fk{font-size:10px;padding:3px 7px}
   #vit{width:min(176px,44vw)}
-  #slots{left:14px;right:auto;bottom:calc(118px + env(safe-area-inset-bottom));
-         flex-direction:row}
-  .slot{width:42px;height:40px}
+  /* שש משבצות + כפתורי מגע על מסך של 390 פיקסלים: הן חייבות לשבת
+     מעל כל הכפתורים, אחרת הן יושבות על כפתור הקפיצה. */
+  #slots{left:12px;right:auto;bottom:calc(206px + env(safe-area-inset-bottom));
+         flex-direction:row;gap:4px}
+  .slot{width:34px;height:34px}
+  .slot img{width:28px;height:15px}
+  .slot em{font-size:15px}
+  .slot u{font-size:8px;inset:auto 2px 1px auto}
+  .slot s{font-size:10px;inset:auto auto 1px 3px}
   #gun{left:14px;right:auto;bottom:calc(66px + env(safe-area-inset-bottom));text-align:left}
   #gname{font-size:14px}
   #gammo{font-size:21px}
@@ -818,20 +831,8 @@ function makeChar(sk){
   const LL=makeLeg(-1),LR=makeLeg(1);
   const legL=LL.hip,legR=LR.hip;
 
-  /* ---- נשק ביד ימין ---- */
+  /* ---- נשק ביד ימין: נבנה לפי המשפחה ב-setGunModel ---- */
   const gun=new THREE.Group();
-  const gmet=new THREE.MeshStandardMaterial({color:'#2d313b',roughness:.34,metalness:.78,envMapIntensity:1.3});
-  const gpoly=new THREE.MeshStandardMaterial({color:'#1a1d25',roughness:.62,metalness:.12});
-  const rec=put(gun,new THREE.BoxGeometry(.075,.115,.40),gmet,0,0,.10);
-  const bar=put(gun,new THREE.CylinderGeometry(.021,.021,.34,8),gmet,0,.022,.40);
-  bar.rotation.x=Math.PI/2;
-  put(gun,new THREE.BoxGeometry(.055,.17,.085),gpoly,0,-.12,-.01);       /* ידית */
-  put(gun,new THREE.BoxGeometry(.062,.085,.20),gpoly,0,-.045,-.19);      /* קת */
-  put(gun,new THREE.BoxGeometry(.028,.035,.05),gmet,0,.085,.20);         /* כוונת */
-  const mag=put(gun,new THREE.BoxGeometry(.05,.14,.07),gpoly,0,-.11,.12);
-  mag.rotation.x=.16;
-  /* הזרוע מסובבת בסך הכול כ-1.54 רדיאן קדימה, אז הקנה היה מצביע
-     ישר לשמיים. הקיזוז כאן מחזיר אותו לכיוון המבט. */
   gun.position.set(0,-.305,.10);gun.rotation.x=1.50;gun.scale.setScalar(.84);AR.el.add(gun);
 
   const flash=new THREE.Mesh(new THREE.ConeGeometry(.10,.26,7),
@@ -878,8 +879,11 @@ const P={x:0,z:0,y:0,vy:0,yaw:0,pitch:-.12,hp:100,shield:0,ground:true,
 let PSKIN=SKINS[0];
 
 function resetPlayer(){
-  P.hp=100;P.shield=0;P.vy=0;P.kills=0;P.dmg=0;P.slot=0;P.guns=[null,null];
-  P.packs={band:1,kit:0,pot:0};P.reload=0;P.fireCool=0;P.heal=null;P.healT=0;
+  P.hp=100;P.shield=0;P.vy=0;P.kills=0;P.dmg=0;
+  P.slot=-1;P.inv=[null,null,null,null,null];
+  P.inv[0]={t:'heal',k:'band',n:1};
+  P.reload=0;P.fireCool=0;P.heal=null;P.healT=0;P.swingT=0;
+  P.aimOn=false;P.zoom=1;P.apex=0;
   P.state='bus';P.pitch=-.12;P.shake=0;P.chuteT=0;
 }
 
@@ -1410,6 +1414,7 @@ function stepBots(dt){
       continue;
     }
     const dp=Math.hypot(b.x-px,b.z-pz);
+    if(b.air){stepAir(b,dt,dp<170);continue}
     if(dp<140)nearBot(b,dt,dp,playerUp);
     else{freeMesh(b);if(doFar)farBot(b,.34)}
   }
@@ -1523,12 +1528,14 @@ function nearBot(b,dt,dp,playerUp){
   const m=botMesh(b);
   if(m){
     m.position.set(b.x,b.y,b.z);m.rotation.y=b.yaw;
-    animChar(m,b.ph,dd>1.2,dt,{armed:!!b.gun});
+    setGunModel(m,b.gun?b.gun.g.f:'k');
+    animChar(m,b.ph,dd>1.2,dt,{armed:true});
     setBlob(m,b.y,hAt(b.x,b.z));
     paintChar(m,b.col);
   }
 }
 function farBot(b,dt){
+  if(b.air)return;
   if(outOfStorm(b.x,b.z)){
     const a=Math.atan2(storm.cz-b.z,storm.cx-b.x);
     b.x+=Math.cos(a)*6.2*dt;b.z+=Math.sin(a)*6.2*dt;
@@ -1561,9 +1568,9 @@ function farFights(dt){
   /* קודם זוגות שבאמת נפגשו */
   for(let i=0;i<bots.length&&budget>0;i++){
     const a=bots[i];
-    if(!a.alive||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
+    if(!a.alive||a.air||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
     for(let k=i+1;k<bots.length;k++){
-      const b=bots[k];if(!b.alive)continue;
+      const b=bots[k];if(!b.alive||b.air)continue;
       const dx=a.x-b.x,dz=a.z-b.z;
       if(dx*dx+dz*dz>900)continue;                /* ~30 יחידות */
       const loser=(a.hp+a.shield)*a.skill<(b.hp+b.shield)*b.skill?a:b,win=loser===a?b:a;
@@ -1575,7 +1582,7 @@ function farFights(dt){
   /* אם אף אחד לא נפגש, הסערה לוקחת את החלשים */
   for(let i=0;i<bots.length&&budget>0;i++){
     const a=bots[i];
-    if(!a.alive||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
+    if(!a.alive||a.air||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
     if(!outOfStorm(a.x,a.z)&&Math.random()>.25)continue;
     hurtBot(a,999,false);budget--;
   }
@@ -1684,6 +1691,7 @@ function buildBus(){
 function startBus(){
   busA=rnd(0,TAU);busT=0;
   BUS.visible=true;
+  dropBots();
   P.state='bus';
 }
 function busPos(t){
@@ -1716,12 +1724,14 @@ function leaveBus(){
 function stepPlayer(dt){
   const inp=readInput();
   if(P.state==='bus'){
+    P.aimOn=false;P.zoom=1;
     if(inp.jump||inp.fire)leaveBus();
     return;
   }
   const g=groundAt(P.x,P.z,P.y+1.2);
 
   if(P.state==='fall'||P.state==='chute'){
+    P.aimOn=false;P.zoom=1;          /* אחרת נוחתים עם מסך מוגדל */
     const alt=P.y-g;
     if(P.state==='fall'&&alt<46){P.state='chute';P.chuteT=.4;sfx('chute');
       if(P.mesh)P.mesh.userData.chute.visible=true}
@@ -1785,11 +1795,15 @@ function stepPlayer(dt){
   }
   /* ירי */
   P.fireCool-=dt;P.reload=Math.max(0,P.reload-dt);
-  const w=P.guns[P.slot];
+  const w=curGun();
   if(w&&P.reload===0&&w.ammo===0)startReload();
-  if(inp.fire&&w&&P.reload===0&&P.fireCool<=0&&w.ammo>0&&!P.heal){
-    shoot(w);
-    if(!w.g.auto)INPUT.fireOnce=false;
+  if(inp.fire&&P.fireCool<=0&&!P.heal){
+    if(P.slot<0){swing();INPUT.fireOnce=false}
+    else if(w&&P.reload===0&&w.ammo>0){shoot(w);if(!w.g.auto)INPUT.fireOnce=false}
+    else{
+      const it=curItem();
+      if(it&&it.t==='heal'){startHeal(it.k);INPUT.fireOnce=false}
+    }
   }
   /* סערה */
   if(outOfStorm(P.x,P.z)){
@@ -1799,7 +1813,7 @@ function stepPlayer(dt){
   }else{P.stormT=0;$('#inStorm').style.opacity=0}
 
   /* כוונת */
-  const wz=P.guns[P.slot];
+  const wz=curGun();
   P.aimOn=!!(inp.aim&&wz&&wz.g.sc);
   P.zoom=wz&&wz.g.sc?wz.g.sc:1;
 
@@ -1807,7 +1821,7 @@ function stepPlayer(dt){
   if(P.mesh){
     P.mesh.position.set(P.x,P.y,P.z);
     P.mesh.rotation.y=P.yaw;
-    animChar(P.mesh,P.walk||0,mag>.01,dt,{armed:!!P.guns[P.slot],pitch:-P.pitch});
+    animChar(P.mesh,P.walk||0,mag>.01,dt,{armed:P.slot<0||!!curGun(),pitch:-P.pitch});
     setBlob(P.mesh,P.y,hAt(P.x,P.z));
   }
 }
@@ -1819,7 +1833,7 @@ function shoot(w){
   if(g.bu){                                   /* צרור: עוד כדורים בהמשכים */
     P.fireCool=g.rate+g.bu*.07;
     for(let k=1;k<g.bu;k++)setTimeout(()=>{
-      if(P.state==='ground'&&P.guns[P.slot]===w&&w.ammo>0)fireOne(w);
+      if(P.state==='ground'&&curGun()===w&&w.ammo>0)fireOne(w);
     },k*70);
   }
 }
@@ -1883,63 +1897,341 @@ function muzzle(){
   P.mesh.userData.flash.getWorldPosition(V2);return {x:V2.x,y:V2.y,z:V2.z};
 }
 function startReload(){
-  const w=P.guns[P.slot];if(!w||w.ammo===w.g.mag)return;
+  const w=curGun();if(!w||w.ammo===w.g.mag)return;
   P.reload=w.g.rl;sfx('reload');
-  setTimeout(()=>{if(P.guns[P.slot]===w)w.ammo=w.g.mag},w.g.rl*1000);
+  setTimeout(()=>{if(curGun()===w)w.ammo=w.g.mag},w.g.rl*1000);
 }
 function pickupNear(){
   for(let i=drops.length-1;i>=0;i--){
     const d=drops[i];
     if(Math.abs(d.x-P.x)>1.9||Math.abs(d.z-P.z)>1.9||Math.abs(d.y-P.y)>2.6)continue;
+    let got=false;
     if(d.kind==='gun'){
-      let s=-1;
-      if(!P.guns[0])s=0;else if(!P.guns[1])s=1;
-      else if(d.gun.g.score*RAR[d.gun.rar].m>P.guns[P.slot].g.score*RAR[P.guns[P.slot].rar].m)s=P.slot;
-      if(s<0)continue;
-      P.guns[s]=d.gun;P.slot=s;
-      tip(RAR[d.gun.rar].n+' '+d.gun.g.n);
+      if(takeGun(d.gun)){got=true;tip(RAR[d.gun.rar].n+' '+d.gun.g.n)}
     }else{
-      const cap=d.kind==='kit'?3:5;
-      if(P.packs[d.kind]>=cap)continue;
-      P.packs[d.kind]++;
-      tip(d.kind==='band'?T('תחבושת','Bandage'):d.kind==='kit'?T('ערכת עזרה','Med kit'):T('שיקוי מגן','Shield'));
+      if(takeHeal(d.kind)){got=true;tip(HEALS[d.kind].n)}
     }
-    scene.remove(d.mesh);drops.splice(i,1);sfx('pick');updHUD();
+    if(!got)continue;
+    scene.remove(d.mesh);drops.splice(i,1);sfx('pick');
+    setGunModel(P.mesh,heldFam());updHUD();
   }
 }
-/* נזק נפילה. המגן לא עוזר כאן — ליפול מגובה זה ליפול מגובה.
-   מדרגות וגבעות לא פוגעות: הסף הראשון הוא שתי קומות. */
-const FALL=[[22,100],[15,80],[10,40],[6.5,20]];
-function fallDamage(drop){
-  if(!(drop>6)||P.state!=='ground')return;
-  let dmg=0;
-  for(let i=0;i<FALL.length;i++)if(drop>=FALL[i][0]){dmg=FALL[i][1];break}
-  if(!dmg){sfx('land');return}
-  P.hp-=dmg;P.shake=Math.min(.6,.18+dmg*.004);P.heal=null;
-  sfx('land');sfx('hurt');
-  const h=$('#hurt');h.style.opacity=String(Math.min(.95,dmg/70));
-  setTimeout(()=>h.style.opacity=0,220);
-  tip(T('נפילה: ','Fall: ')+'-'+dmg);
-  dmgNum(P.x,P.y+2.1,P.z,dmg,false);
-  if(P.hp<=0){P.hp=0;finish(false,T('הנפילה','the fall'))}
+
+/* ---------------- ציור לכל נשק ----------------
+   שבעים נשקים עם אותו אמוג'י זה שבעים פעמים אותו דבר. כאן כל משפחה
+   מקבלת צללית משלה, וכל נשק בתוך המשפחה משתנה לפי זרע קבוע: אורך
+   קנה, גודל מחסנית, כוונת, קת. אותו נשק ייראה תמיד אותו דבר. */
+function seedRnd(n){let s=(n*2654435761)>>>0;return()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff}}
+const ICO={};
+function gunIcon(g,rar){
+  const key=g.n+'|'+rar;
+  if(ICO[key])return ICO[key];
+  const W=84,H=46,c=document.createElement('canvas');
+  c.width=W*2;c.height=H*2;
+  const x=c.getContext('2d');x.scale(2,2);
+  const idx=GUNS.indexOf(g),r=seedRnd(idx+7);
+  const body=['#3c4150','#44495a','#353a47','#4d5364'][idx%4];
+  const metal='#9aa1ad',acc=RAR[rar].c;
+  const R=(X,Y,w,h,col)=>{x.fillStyle=col;x.fillRect(X,Y,w,h)};
+  const cy=H/2;
+
+  if(g.f==='p'){                                   /* אקדח */
+    const bl=16+r()*8;
+    R(14,cy-5,20+bl,7,body);R(14,cy-8,13,4,body);
+    R(16,cy+2,9,14,body);                          /* ידית */
+    R(34+bl,cy-4,5,4,metal);
+    R(18,cy-7,7,2,acc);
+  }else if(g.f==='s'){                             /* תת-מקלע */
+    const bl=14+r()*10;
+    R(16,cy-5,30,9,body);
+    R(46,cy-3,bl,5,metal);
+    R(24,cy+4,7,15,body);                          /* ידית */
+    R(34,cy+4,6,13+r()*6,body);                    /* מחסנית */
+    R(6,cy-3,12,6,body);                           /* קת */
+    R(18,cy-7,22,3,acc);
+  }else if(g.f==='a'){                             /* רובה סער */
+    const bl=18+r()*12;
+    R(14,cy-4,42,8,body);
+    R(56,cy-2,bl,4,metal);
+    R(26,cy+4,7,14,body);
+    R(38,cy+4,6,16+r()*5,body);
+    R(4,cy-2,12,7,body);
+    R(18,cy-7,26,3,acc);
+    if(g.sc){R(32,cy-12,16,5,metal);R(36,cy-7,3,3,body)}
+  }else if(g.f==='h'){                             /* רובה ציד */
+    const bl=22+r()*10;
+    R(16,cy-5,30,10,body);
+    R(46,cy-6,bl,6,metal);R(46,cy+1,bl,4,metal);   /* שני קנים */
+    R(24,cy+5,8,14,body);
+    R(44,cy+5,14,4,'#6b5636');                     /* מוט דריכה */
+    R(2,cy-3,15,9,'#7a5634');
+  }else if(g.f==='z'){                             /* צלפת */
+    const bl=26+r()*14;
+    R(12,cy-3,44,7,body);
+    R(56,cy-2,bl,4,metal);
+    R(28,cy+4,7,13,body);
+    R(30,cy-13,24,7,metal);R(34,cy-6,4,3,body);R(48,cy-6,4,3,body);
+    R(0,cy-1,14,8,'#6a5340');
+    R(60,cy+2,3,7,metal);R(66,cy+2,3,7,metal);     /* חצובה */
+  }else if(g.f==='m'){                             /* מקלע */
+    const bl=16+r()*10;
+    R(14,cy-6,40,12,body);
+    R(54,cy-3,bl,5,metal);
+    R(26,cy+6,8,13,body);
+    R(36,cy+5,14,12,body);                         /* תיבת כדורים */
+    R(2,cy-3,13,9,body);
+    R(50,cy+7,3,8,metal);R(56,cy+7,3,8,metal);
+    R(18,cy-9,22,3,acc);
+  }else if(g.f==='d'){                             /* רובה סמן */
+    const bl=22+r()*10;
+    R(12,cy-4,44,8,body);
+    R(56,cy-2,bl,4,metal);
+    R(28,cy+4,7,13,body);
+    R(38,cy+4,6,13,body);
+    R(32,cy-12,20,6,metal);R(36,cy-6,3,3,body);
+    R(1,cy-2,12,8,'#6a5340');
+  }else if(g.f==='k'){                             /* מכוש */
+    R(cy+10,10,5,28,'#7a5634');
+    x.fillStyle=metal;x.beginPath();
+    x.moveTo(20,14);x.quadraticCurveTo(42,6,60,18);
+    x.lineTo(56,24);x.quadraticCurveTo(42,14,24,20);x.closePath();x.fill();
+  }else{                                           /* מיוחד */
+    const col=g.beam||'#7dff9e';
+    R(16,cy-5,34,10,body);
+    R(50,cy-4,16+r()*10,8,'#2a2f3c');
+    R(26,cy+5,8,14,body);
+    x.fillStyle=col;x.globalAlpha=.9;
+    R(20,cy-3,24,3,col);R(62,cy-2,7,4,col);
+    x.beginPath();x.arc(44,cy,5,0,TAU);x.fill();
+    x.globalAlpha=1;
+    if(g.aoe){x.fillStyle='#ff8a3d';x.beginPath();x.arc(58,cy,4,0,TAU);x.fill()}
+  }
+  const u=c.toDataURL('image/png');ICO[key]=u;return u;
+}
+
+/* ---------------- דגם תלת-ממד לפי משפחה ---------------- */
+let GMAT=null;
+function gunMats(){
+  if(GMAT)return GMAT;
+  GMAT={
+    met:new THREE.MeshStandardMaterial({color:'#2d313b',roughness:.34,metalness:.78,envMapIntensity:1.3}),
+    pol:new THREE.MeshStandardMaterial({color:'#1a1d25',roughness:.62,metalness:.12}),
+    wood:new THREE.MeshStandardMaterial({color:'#6b4a2c',roughness:.8,metalness:.03}),
+    glass:new THREE.MeshStandardMaterial({color:'#9fd8ff',roughness:.1,metalness:.2,
+      transparent:true,opacity:.7})
+  };
+  return GMAT;
+}
+function buildGunInto(grp,fam){
+  const M=gunMats();
+  const put=(geo,mat,x,y,z,rx)=>{const m=new THREE.Mesh(geo,mat);
+    m.position.set(x,y,z);if(rx)m.rotation.x=rx;m.castShadow=true;grp.add(m);return m};
+  const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+  const cyl=(r,h,s)=>new THREE.CylinderGeometry(r,r,h,s||8);
+  if(fam==='k'){                                   /* מכוש */
+    put(cyl(.026,.62,6),M.wood,0,0,.14,Math.PI/2);
+    const head=put(box(.40,.07,.07),M.met,0,0,.44);
+    head.rotation.y=.12;
+    put(box(.09,.05,.16),M.met,0,0,.40);
+    return;
+  }
+  if(fam==='h'){                                   /* רובה ציד: קצר ועבה */
+    put(box(.10,.13,.34),M.met,0,0,.09);
+    put(cyl(.027,.46,8),M.met,.022,.018,.36,Math.PI/2);
+    put(cyl(.027,.46,8),M.met,-.022,.018,.36,Math.PI/2);
+    put(box(.06,.17,.09),M.pol,0,-.13,-.02);
+    put(box(.07,.09,.24),M.wood,0,-.04,-.21);
+    put(box(.05,.05,.18),M.wood,0,-.05,.22);
+    return;
+  }
+  if(fam==='z'||fam==='d'){                        /* צלפת / סמן: ארוך עם כוונת */
+    const L=fam==='z'?.62:.48;
+    put(box(.08,.11,.44),M.met,0,0,.10);
+    put(cyl(.019,L,8),M.met,0,.02,.30+L/2,Math.PI/2);
+    put(box(.055,.17,.09),M.pol,0,-.13,-.04);
+    put(box(.07,.09,.26),M.wood,0,-.03,-.26);
+    put(cyl(.038,.26,10),M.met,0,.12,.10,Math.PI/2);
+    put(cyl(.033,.02,10),M.glass,0,.12,.23,Math.PI/2);
+    if(fam==='z'){put(box(.02,.11,.02),M.met,.05,-.07,.42);put(box(.02,.11,.02),M.met,-.05,-.07,.42)}
+    return;
+  }
+  if(fam==='m'){                                   /* מקלע: תיבת כדורים */
+    put(box(.12,.15,.50),M.met,0,0,.12);
+    put(cyl(.024,.40,8),M.met,0,.02,.44,Math.PI/2);
+    put(box(.06,.18,.09),M.pol,0,-.14,-.04);
+    put(box(.15,.14,.18),M.pol,0,-.11,.14);
+    put(box(.07,.09,.22),M.pol,0,-.03,-.24);
+    put(box(.02,.13,.02),M.met,.05,-.10,.40);put(box(.02,.13,.02),M.met,-.05,-.10,.40);
+    return;
+  }
+  if(fam==='s'){                                   /* תת-מקלע: קומפקטי */
+    put(box(.08,.11,.28),M.met,0,0,.08);
+    put(cyl(.018,.20,8),M.met,0,.015,.30,Math.PI/2);
+    put(box(.05,.16,.08),M.pol,0,-.12,-.01);
+    put(box(.045,.15,.07),M.pol,0,-.11,.11);
+    put(box(.04,.06,.16),M.met,0,-.01,-.19);
+    return;
+  }
+  if(fam==='x'){                                   /* מיוחד: פולט אנרגיה */
+    put(box(.10,.12,.36),M.pol,0,0,.10);
+    const core=new THREE.Mesh(cyl(.045,.20,10),
+      new THREE.MeshStandardMaterial({color:'#49f2ff',emissive:new THREE.Color('#49f2ff'),
+        emissiveIntensity:1.1,roughness:.3}));
+    core.rotation.x=Math.PI/2;core.position.set(0,.01,.30);core.castShadow=true;grp.add(core);
+    grp.userData.core=core;
+    put(box(.055,.17,.09),M.pol,0,-.13,-.02);
+    put(box(.07,.08,.20),M.pol,0,-.03,-.20);
+    put(cyl(.03,.10,8),M.met,0,.01,.44,Math.PI/2);
+    return;
+  }
+  /* ברירת מחדל: רובה סער */
+  put(box(.085,.12,.42),M.met,0,0,.10);
+  put(cyl(.019,.30,8),M.met,0,.018,.40,Math.PI/2);
+  put(box(.055,.17,.09),M.pol,0,-.13,-.02);
+  put(box(.05,.15,.08),M.pol,0,-.11,.10);
+  put(box(.065,.09,.22),M.pol,0,-.04,-.21);
+  put(box(.025,.035,.05),M.met,0,.085,.22);
+}
+function setGunModel(mesh,fam){
+  if(!mesh||!mesh.userData.gun)return;
+  const u=mesh.userData;
+  if(u.gunFam===fam)return;
+  u.gunFam=fam;
+  const g=u.gun;
+  for(let i=g.children.length-1;i>=0;i--){
+    const ch=g.children[i];
+    if(ch===u.flash)continue;
+    g.remove(ch);
+  }
+  if(!fam||fam==='heal'){g.visible=false;return}
+  g.visible=true;
+  buildGunInto(g,fam);
+  if(u.flash){g.remove(u.flash);g.add(u.flash);
+    u.flash.position.z=fam==='k'?.46:fam==='z'?.92:fam==='h'?.60:.60}
+}
+
+/* ---------------- מלאי: חמש משבצות + מכוש ----------------
+   המכוש הוא לא משבצת. הוא תמיד איתך, אי אפשר לאבד אותו, ומוריד 20.
+   חמש המשבצות מחזיקות נשקים וערכות ריפוי יחד — בדיוק כמו שביקשת. */
+const SLOTS=5;
+const MELEE={n:T('מכוש','Pickaxe'),dmg:20,rate:.55,range:3.3,melee:1,emo:'⛏️',
+             f:'k',rec:.004,mag:0,spread:0};
+const HEALS={
+  band:{n:T('תחבושת','Bandage'),cap:8, time:2.1,emo:'🩹',col:'#ff8fa3'},
+  kit: {n:T('ערכת עזרה','Med Kit'),cap:4,time:4.2,emo:'🧰',col:'#ffffff'},
+  pot: {n:T('שיקוי מגן','Shield'),cap:6, time:3.0,emo:'🧪',col:'#38bdf8'}
+};
+function curItem(){return P.slot<0?null:P.inv[P.slot]}
+function curGun(){const it=curItem();return it&&it.t==='gun'?it:null}
+function firstHeal(){
+  for(let i=0;i<SLOTS;i++){
+    const it=P.inv[i];if(!it||it.t!=='heal'||it.n<=0)continue;
+    if(it.k==='pot'&&P.shield>=100)continue;
+    if(it.k!=='pot'&&P.hp>=(it.k==='band'?75:100))continue;
+    return i;
+  }
+  return -1;
+}
+function emptySlot(){for(let i=0;i<SLOTS;i++)if(!P.inv[i])return i;return -1}
+
+function takeGun(gun){
+  let s=emptySlot();
+  if(s<0){
+    const cur=curGun();
+    if(!cur)return false;
+    const a=gun.g.score*RAR[gun.rar].m,b2=cur.g.score*RAR[cur.rar].m;
+    if(a<=b2)return false;
+    s=P.slot;
+  }
+  P.inv[s]={t:'gun',g:gun.g,rar:gun.rar,ammo:gun.g.mag,dmg:gun.dmg};
+  P.slot=s;
+  return true;
+}
+function takeHeal(k){
+  for(let i=0;i<SLOTS;i++){
+    const it=P.inv[i];
+    if(it&&it.t==='heal'&&it.k===k&&it.n<HEALS[k].cap){it.n++;return true}
+  }
+  const s=emptySlot();
+  if(s<0)return false;
+  P.inv[s]={t:'heal',k,n:1};
+  return true;
+}
+/* השלכה. עם חמש משבצות בלבד חייבים דרך לפנות מקום, אחרת מי שאסף
+   חמישה נשקים לא יכול לקחת תחבושת לעולם. */
+function dropSlot(i){
+  const o=P.inv[i];if(!o)return;
+  const a=rnd(0,TAU),x=P.x+Math.cos(a)*1.5,z=P.z+Math.sin(a)*1.5;
+  if(o.t==='gun')dropItem(x,z,'gun',{g:o.g,rar:o.rar,dmg:o.dmg});
+  else for(let k=0;k<o.n;k++)dropItem(x+rnd(-.8,.8),z+rnd(-.8,.8),o.k);
+  P.inv[i]=null;
+  if(P.slot===i)pickSlot(-1);
+  tip(T('הושלך','Dropped'));sfx('pick');updHUD();
+}
+/* בחירת משבצת. -1 = מכוש. */
+function pickSlot(i){
+  if(i===P.slot)return;
+  P.slot=i;P.reload=0;P.heal=null;P.fireCool=Math.max(P.fireCool,.18);
+  setGunModel(P.mesh,heldFam());
   updHUD();
 }
+function heldFam(){
+  if(P.slot<0)return 'k';
+  const it=curItem();
+  return it?(it.t==='gun'?it.g.f:'heal'):null;
+}
+function cycleSlot(dir){
+  let i=P.slot;
+  for(let k=0;k<SLOTS+1;k++){
+    i+=dir;
+    if(i>=SLOTS)i=-1;
+    if(i<-1)i=SLOTS-1;
+    if(i===-1||P.inv[i]){pickSlot(i);return}
+  }
+}
+/* שימוש בערכת ריפוי שבמשבצת */
 function useHeal(){
   if(P.heal||P.state!=='ground')return;
-  let k=null;
-  if(P.shield<100&&P.packs.pot>0)k='pot';
-  else if(P.hp<100&&P.packs.kit>0)k='kit';
-  else if(P.hp<75&&P.packs.band>0)k='band';
-  else if(P.packs.pot>0&&P.shield<100)k='pot';
-  else if(P.packs.band>0&&P.hp<75)k='band';
-  if(!k){tip(T('אין מה להשתמש','Nothing to use'));return}
-  P.heal=k;P.healT=k==='band'?2.1:k==='kit'?4.2:3.0;sfx('heal');
+  const i=firstHeal();
+  if(i<0){tip(T('אין מה להשתמש','Nothing to use'));return}
+  if(P.slot!==i)pickSlot(i);
+  startHeal(P.inv[i].k);
+}
+function startHeal(k){
+  if(P.heal)return;
+  P.heal=k;P.healT=HEALS[k].time;sfx('heal');
 }
 function applyHeal(k){
-  if(k==='band'){P.hp=Math.min(75,P.hp+18);P.packs.band--}
-  else if(k==='kit'){P.hp=100;P.packs.kit--}
-  else{P.shield=Math.min(100,P.shield+50);P.packs.pot--}
+  const it=curItem();
+  if(!it||it.t!=='heal'||it.k!==k||it.n<=0)return;
+  if(k==='band')P.hp=Math.min(75,P.hp+18);
+  else if(k==='kit')P.hp=100;
+  else P.shield=Math.min(100,P.shield+50);
+  it.n--;
+  if(it.n<=0){P.inv[P.slot]=null;}
   updHUD();
+}
+/* ---------------- מכוש ---------------- */
+function swing(){
+  P.fireCool=MELEE.rate;P.swingT=.3;
+  if(P.mesh)P.mesh.userData.recoil=1;
+  sfx('swing');
+  cam.getWorldDirection(V);
+  const fx=V.x,fz=V.z,l=Math.hypot(fx,fz)||1;
+  let hit=null,hd=MELEE.range;
+  for(let i=0;i<bots.length;i++){
+    const b=bots[i];if(!b.alive)continue;
+    const dx=b.x-P.x,dz=b.z-P.z,d=Math.hypot(dx,dz);
+    if(d>hd||Math.abs(b.y-P.y)>2.2)continue;
+    if((dx*fx+dz*fz)/(d*l)<.55)continue;         /* רק מה שלפנים */
+    hit=b;hd=d;
+  }
+  if(hit){
+    hurtBot(hit,MELEE.dmg,true);
+    dmgNum(hit.x,hit.y+1.75,hit.z,MELEE.dmg,false);
+    spark(hit.x,hit.y+1.1,hit.z,0xffd23f);
+    P.shake=Math.min(.3,P.shake+.08);
+  }
 }
 
 /* ---------------- קלט ---------------- */
@@ -1948,7 +2240,8 @@ const INPUT={fw:0,sd:0,jump:false,fireHeld:false,fireOnce:false,sprint:false,aim
 function readInput(){
   const K=INPUT.keys;
   let fw=0,sd=0;
-  if(INPUT.stick.on){fw=-INPUT.stick.dy;sd=INPUT.stick.dx}
+  if(PAD.on&&(PAD.fw||PAD.sd)){fw=PAD.fw;sd=PAD.sd}
+  else if(INPUT.stick.on){fw=-INPUT.stick.dy;sd=INPUT.stick.dx}
   else{
     if(K['KeyW']||K['ArrowUp'])fw+=1;
     if(K['KeyS']||K['ArrowDown'])fw-=1;
@@ -1956,7 +2249,7 @@ function readInput(){
     if(K['KeyA']||K['ArrowLeft'])sd-=1;
   }
   const mag=Math.hypot(fw,sd);
-  const w=P.guns[P.slot];
+  const w=curGun();
   return {fw,sd,mag,
     jump:INPUT.jump,
     fire:(w&&w.g.auto)?INPUT.fireHeld:INPUT.fireOnce,
@@ -1973,9 +2266,10 @@ function bindInput(){
     INPUT.keys[e.code]=true;
     if(e.code==='Space'){INPUT.jump=true;e.preventDefault()}
     if(e.code==='KeyR')startReload();
-    if(e.code==='KeyQ'||e.code==='KeyF')useHeal();
-    if(e.code==='Digit1'){P.slot=0;updHUD()}
-    if(e.code==='Digit2'){P.slot=1;updHUD()}
+    if(e.code==='KeyF')useHeal();
+    if(e.code==='KeyQ')pickSlot(-1);
+    if(e.code==='KeyG'&&P.slot>=0)dropSlot(P.slot);
+    for(let n=1;n<=SLOTS;n++)if(e.code==='Digit'+n)pickSlot(n-1);
   });
   addEventListener('keyup',e=>{INPUT.keys[e.code]=false;if(e.code==='Space')INPUT.jump=false});
 
@@ -1997,7 +2291,7 @@ function bindInput(){
     if(e.button===2)INPUT.aim=false;
   });
   addEventListener('contextmenu',e=>{if(P.state!=='menu')e.preventDefault()});
-  addEventListener('wheel',()=>{if(P.state==='ground'){P.slot=P.slot?0:1;updHUD()}},{passive:true});
+  addEventListener('wheel',e=>{if(P.state==='ground')cycleSlot(e.deltaY>0?1:-1)},{passive:true});
 
   /* ---- מגע ---- */
   if(!COARSE)return;
@@ -2054,6 +2348,101 @@ function bindInput(){
   hold($('#bAim'),()=>{INPUT.aim=true},()=>{INPUT.aim=false});
 }
 
+/* ---------------- הבוטים צונחים גם הם ----------------
+   קודם הם פשוט הופיעו על הקרקע. עכשיו כולם יוצאים מספינת השמיים
+   באותו מסלול, צוללים, פותחים מצנח ונוחתים — אז בדקה הראשונה רואים
+   אותם יורדים מסביב ויודעים לאן לא ללכת. */
+function dropBots(){
+  for(let i=0;i<bots.length;i++){
+    const b=bots[i];
+    b.tgx=b.x;b.tgz=b.z;                       /* לאן הוא רוצה לנחות */
+    const t=Math.random(),pp=busPos(t);
+    b.x=pp.x+rnd(-7,7);b.z=pp.z+rnd(-7,7);
+    b.y=pp.y-rnd(4,26);
+    b.air=1;b.vy=-6;
+    b.ph=0;
+  }
+}
+function stepAir(b,dt,near){
+  const g=hAt(b.x,b.z),alt=b.y-g,chute=alt<52;
+  b.vy=chute?-11:-34;
+  b.y+=b.vy*dt;
+  const dx=b.tgx-b.x,dz=b.tgz-b.z,d=Math.hypot(dx,dz);
+  if(d>.4){
+    const left=Math.max(.4,alt/Math.abs(b.vy));
+    const sp=Math.min(d/left,chute?18:30);
+    b.x+=dx/d*sp*dt;b.z+=dz/d*sp*dt;
+    b.yaw=Math.atan2(dx,dz);
+  }
+  if(b.y<=g){
+    b.y=g;b.vy=0;b.air=0;
+    if(b.mesh)b.mesh.userData.chute.visible=false;
+  }
+  if(!near){freeMesh(b);return}
+  const m=botMesh(b);
+  if(!m)return;
+  m.position.set(b.x,b.y,b.z);m.rotation.set(0,b.yaw,0);
+  m.userData.chute.visible=!!b.air&&chute;
+  setGunModel(m,b.gun?b.gun.g.f:'k');
+  animAir(m,chute,dt);setBlob(m,b.y,g);paintChar(m,b.col);
+}
+
+/* ---------------- שלט ----------------
+   ה-Gamepad API נותן מיפוי אחיד, אז שלט של סוני, של מיקרוסופט או
+   כל שלט בלוטות' אחר עובדים אותו דבר — גם כשהם מחוברים לטלפון. */
+const PAD={on:false,fire:false,jump:false,aim:false,sprint:false,fw:0,sd:0,
+           prev:{},name:''};
+function padBtn(gp,i){const b=gp.buttons[i];return !!b&&(b.pressed||b.value>.45)}
+function readPad(dt){
+  let gp=null;
+  try{
+    const list=navigator.getGamepads?navigator.getGamepads():[];
+    for(let i=0;i<list.length;i++)if(list[i]&&list[i].connected&&list[i].buttons.length>=8){gp=list[i];break}
+  }catch(e){}
+  if(!gp){
+    if(PAD.on){                                 /* שחרור מה שהשלט החזיק */
+      if(PAD.fire){INPUT.fireHeld=false;INPUT.fireOnce=false}
+      if(PAD.jump)INPUT.jump=false;
+      if(PAD.aim)INPUT.aim=false;
+      if(PAD.sprint)INPUT.sprint=false;
+      PAD.on=false;PAD.fire=PAD.jump=PAD.aim=PAD.sprint=false;PAD.fw=PAD.sd=0;
+    }
+    return;
+  }
+  if(!PAD.on){PAD.on=true;PAD.name=gp.id||'';tip(T('שלט חובר 🎮','Controller connected 🎮'))}
+
+  const dz=v=>{v=v||0;return Math.abs(v)<.18?0:(v-Math.sign(v)*.18)/.82};
+  PAD.fw=-dz(gp.axes[1]);PAD.sd=dz(gp.axes[0]);
+  const rx=dz(gp.axes[2]),ry=dz(gp.axes[3]);
+  if(rx||ry){
+    const sens=P.aimOn?1.1:2.4;
+    look(rx*rx*Math.sign(rx)*sens*dt*2.2,ry*ry*Math.sign(ry)*sens*dt*1.8);
+  }
+  const set=(key,val,apply,release)=>{
+    if(val&&!PAD[key])apply();
+    else if(!val&&PAD[key])release();
+    PAD[key]=val;
+  };
+  const fire=padBtn(gp,7)||padBtn(gp,5);        /* R2 או R1 */
+  set('fire',fire,()=>{INPUT.fireHeld=true;INPUT.fireOnce=true;if(P.state==='bus')leaveBus()},
+      ()=>{INPUT.fireHeld=false;INPUT.fireOnce=false});
+  if(fire)INPUT.fireHeld=true;
+  set('jump',padBtn(gp,0),()=>{INPUT.jump=true;if(P.state==='bus')leaveBus()},
+      ()=>{INPUT.jump=false});
+  set('aim',padBtn(gp,6)||padBtn(gp,4),()=>{INPUT.aim=true},()=>{INPUT.aim=false});
+  set('sprint',padBtn(gp,10)||padBtn(gp,11),()=>{INPUT.sprint=true},()=>{INPUT.sprint=false});
+  /* לחיצות בודדות */
+  const edge=(i,fn)=>{const v=padBtn(gp,i);if(v&&!PAD.prev[i])fn();PAD.prev[i]=v};
+  edge(2,()=>useHeal());                        /* ריבוע */
+  edge(3,()=>startReload());                    /* משולש */
+  edge(1,()=>pickSlot(-1));                     /* עיגול — מכוש */
+  edge(8,()=>{if(P.slot>=0)dropSlot(P.slot)});  /* Share — השלכה */
+  edge(14,()=>cycleSlot(-1));                   /* כיווניות שמאלה */
+  edge(15,()=>cycleSlot(1));                    /* כיווניות ימינה */
+  edge(12,()=>pickSlot(-1));                    /* כיווניות מעלה */
+  edge(13,()=>useHeal());                       /* כיווניות מטה */
+}
+
 /* ---------------- ממשק ---------------- */
 let hudT=0;
 function updHUD(){
@@ -2061,24 +2450,35 @@ function updHUD(){
   $('#shF').style.width=P.shield+'%';$('#shT').textContent=Math.ceil(P.shield);
   $('#aliveN').textContent=aliveCount;
   $('#killN').textContent=P.kills+' '+T('הדחות','knocks');
-  const w=P.guns[P.slot];
-  $('#gname').textContent=gunLabel(w)+(w?' · '+RAR[w.rar].n+(w.g.sc?' 🔭':''):'');
+  const w=curGun(),it=curItem();
+  let nm,col='#fff',ammo='—';
+  if(P.slot<0){nm=MELEE.emo+' '+MELEE.n}
+  else if(w){nm=w.g.emo+' '+w.g.n+' · '+RAR[w.rar].n+(w.g.sc?' 🔭':'');
+    col=RAR[w.rar].c;
+    ammo=P.reload>0?T('טוען…','Reloading…'):w.ammo+'<small>/'+w.g.mag+'</small>'}
+  else if(it){nm=HEALS[it.k].emo+' '+HEALS[it.k].n;col=HEALS[it.k].col;ammo='×'+it.n}
+  else nm=T('משבצת ריקה','Empty slot');
+  $('#gname').textContent=nm;$('#gname').style.color=col;
+  $('#gammo').innerHTML=ammo;
   const ab=$('#bAim');if(ab)ab.classList.toggle('hide',!(COARSE&&w&&w.g.sc));
-  $('#gname').style.color=w?RAR[w.rar].c:'#fff';
-  $('#gammo').innerHTML=P.reload>0?T('טוען…','Reloading…')
-    :w?w.ammo+'<small>/'+w.g.mag+'</small>':'—';
+
   const sl=$('#slots');
-  let html='';
-  for(let i=0;i<2;i++){
-    const g=P.guns[i];
-    html+='<div class="slot'+(P.slot===i?' on':'')+'" data-s="'+i+'"><em>'+
-      (g?g.g.emo:'✊')+'</em><u>'+(i+1)+'</u></div>';
+  let html='<div class="slot'+(P.slot<0?' on':'')+'" data-s="-1">'+
+    '<img src="'+gunIcon(MELEE,0)+'" alt=""><u>⛏</u></div>';
+  for(let i=0;i<SLOTS;i++){
+    const o=P.inv[i];
+    let inner;
+    if(!o)inner='<em class="mt"></em>';
+    else if(o.t==='gun')inner='<img src="'+gunIcon(o.g,o.rar)+'" alt="">'+
+      '<b style="background:'+RAR[o.rar].c+'"></b>';
+    else inner='<em>'+HEALS[o.k].emo+'</em><s>'+o.n+'</s>';
+    html+='<div class="slot'+(P.slot===i?' on':'')+'" data-s="'+i+'">'+inner+
+      '<u>'+(i+1)+'</u></div>';
   }
-  const tot=P.packs.band+P.packs.kit+P.packs.pot;
-  html+='<div class="slot" data-heal="1"><em>✚</em><u>'+tot+'</u></div>';
   sl.innerHTML=html;
-  sl.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{P.slot=+el.dataset.s;updHUD()});
-  const hb=sl.querySelector('[data-heal]');if(hb)hb.onclick=useHeal;
+  sl.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{
+    const i=+el.dataset.s;
+    if(i>=0&&P.slot===i&&P.inv[i])dropSlot(i);else pickSlot(i)});
 }
 function flashHit(){
   const h=$('#hitm');h.style.opacity=1;
@@ -2264,6 +2664,7 @@ function sfx(k,a,b){
       env(o,t,.5,.005,.5).connect(MASTER);
       n.start(t);n.stop(t+.8);o.start(t);o.stop(t+.7);break;}
     case 'step':  stepSfx();break;
+    case 'swing': tone(520,180,.12,'sawtooth',.09);break;
     case 'kill':  tone(520,1180,.20,'triangle',.16);setTimeout(()=>tone(780,1560,.16,'triangle',.12),90);break;
     case 'pick':  tone(680,1020,.09,'sine',.10);break;
     case 'chest': tone(440,880,.16,'triangle',.11);setTimeout(()=>tone(660,1320,.20,'sine',.09),110);break;
@@ -2334,7 +2735,7 @@ function startMatch(){
   if(P.mesh){scene.remove(P.mesh);P.mesh=null}
 
   buildLoot();buildBots();buildStorm();
-  P.mesh=makeChar(PSKIN);scene.add(P.mesh);
+  P.mesh=makeChar(PSKIN);scene.add(P.mesh);setGunModel(P.mesh,'k');
   P.mesh.userData.bodyMat.color.set(PSKIN.body);
   resetPlayer();
   matchT=0;
@@ -2405,6 +2806,7 @@ function frame(){
     WATER.material.color.setHSL(.55,.55,.38+Math.sin(TIME*.6)*.015)}
   if(SUN&&P.state!=='menu'){SUN.position.set(P.x+180,260,P.z+120);
     SUN.target.position.set(P.x,0,P.z);SUN.target.updateMatrixWorld()}
+  readPad(dt);
   if(running){
     matchT+=dt;
     if(BUS&&busT<=1.26)stepBus(dt);
@@ -2482,6 +2884,10 @@ function fillHow(){
     [T('קפיצה','Jump'),'Space'],[T('טעינה','Reload'),'R'],
     [T('ריפוי','Heal'),'Q'],[T('החלפת נשק','Swap gun'),T('1 / 2 או גלגלת','1 / 2 or wheel')]
   ];
+  rows.push([T('שלט','Controller'),T('מחברים שלט (סוני/אקסבוקס) והוא עובד לבד','Plug in a pad (PS/Xbox) — it just works')]);
+  rows.push([T('משבצות','Slots'),T('חמש משבצות + מכוש שתמיד איתכם','Five slots + a pickaxe you always keep')]);
+  rows.push([T('להשליך','Drop'),COARSE?T('לחיצה על משבצת שכבר נבחרה','Tap the slot you already picked')
+    :T('G, או לחיצה על המשבצת שנבחרה','G, or click the picked slot')]);
   rows.push([T('מטרה','Goal'),T('להישאר האחרון מתוך 100','Be the last of 100')]);
   rows.push([T('הסערה','The storm'),T('מחוץ למעגל מאבדים חיים','Outside the circle you lose health')]);
   $('#howT').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
