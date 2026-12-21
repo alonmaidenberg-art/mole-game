@@ -1,0 +1,1751 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta name="author" content="Alon Maidenberg - אלון מידנברג"><meta name="copyright" content="© 2026 אלון מידנברג. כל הזכויות שמורות.">
+<!-- © 2026 Alon Maidenberg (אלון מידנברג). All rights reserved. Copying, republishing or modifying this game without written permission is not allowed. -->
+<meta name="robots" content="noai, noimageai">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>האחרון על האי – אלון מידנברג</title>
+<meta name="description" content="באטל רויאל תלת-ממדי בדפדפן: צונחים מספינת שמיים על אי, אוספים נשקים מתיבות, שורדים את הסערה ונשארים האחרון מתוך 100.">
+<meta name="theme-color" content="#0d1b2a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1b2a;color:#fff;
+  font-family:system-ui,-apple-system,"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif}
+body{position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+.hide{display:none!important}
+
+/* ---------- ממשק משחק ---------- */
+#hud{position:fixed;inset:0;z-index:6;pointer-events:none;direction:ltr;color:#fff}
+#hud *{color:inherit}
+#alive{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 52px);left:50%;transform:translateX(-50%);
+  background:rgba(8,16,28,.74);border:2px solid rgba(255,255,255,.28);border-radius:14px;
+  padding:5px 14px;font:900 17px system-ui;letter-spacing:.5px;text-shadow:0 2px 6px #000;white-space:nowrap}
+#alive b{color:#ffd23f;font-size:20px}
+#alive i{font-style:normal;opacity:.75;font-size:13px;margin-inline-start:8px}
+
+#vit{position:absolute;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:min(236px,44vw)}
+.gbar{position:relative;height:15px;border-radius:9px;background:rgba(0,0,0,.6);
+  border:2px solid rgba(255,255,255,.32);overflow:hidden;margin-top:5px}
+.gbar>i{position:absolute;inset:0 auto 0 0;display:block;transition:width .15s}
+#hpF{background:linear-gradient(90deg,#4ade80,#86efac)}
+#shF{background:linear-gradient(90deg,#38bdf8,#a5f3fc)}
+.gbar>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font:900 11px system-ui;text-shadow:0 1px 3px #000;letter-spacing:.5px}
+
+#gun{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));text-align:right;
+  text-shadow:0 2px 6px #000}
+#gname{font:900 18px system-ui}
+#gammo{font:900 26px system-ui;letter-spacing:1px}
+#gammo small{font-size:15px;opacity:.7}
+
+#slots{position:absolute;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));display:flex;gap:6px;flex-direction:row-reverse}
+.slot{width:46px;height:44px;border-radius:11px;background:rgba(8,16,28,.72);
+  border:2px solid rgba(255,255,255,.22);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;font:900 10px system-ui;gap:1px;pointer-events:auto;cursor:pointer}
+.slot.on{border-color:#ffd23f;background:rgba(60,42,8,.86);box-shadow:0 0 12px rgba(255,210,63,.5)}
+.slot em{font-style:normal;font-size:19px;line-height:1}
+.slot u{text-decoration:none;opacity:.75;font-size:9px}
+
+#feed{position:absolute;right:14px;top:calc(max(8px,env(safe-area-inset-top)) + 52px);width:min(260px,52vw);
+  display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.fk{color:#fff;background:rgba(8,16,28,.76);border-inline-end:4px solid #ff6b6b;border-radius:9px;
+  padding:4px 9px;font:800 12px system-ui;opacity:0;transform:translateX(16px);
+  transition:opacity .25s,transform .25s;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk.in{opacity:1;transform:none}
+.fk.me{border-inline-end-color:#ffd23f;background:rgba(60,42,8,.86)}
+
+#crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:.9}
+#crosshair i{position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#crosshair i:nth-child(1){left:11px;top:0;width:2px;height:8px}
+#crosshair i:nth-child(2){left:11px;bottom:0;width:2px;height:8px}
+#crosshair i:nth-child(3){top:12px;left:0;width:8px;height:2px}
+#crosshair i:nth-child(4){top:12px;right:0;width:8px;height:2px}
+#hitm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;
+  transition:opacity .12s;color:#ff5a5a;font:900 30px/34px system-ui;text-align:center;text-shadow:0 0 6px #000}
+
+#storm{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 96px);left:50%;transform:translateX(-50%);
+  background:rgba(8,16,28,.74);border:2px solid rgba(160,110,255,.5);border-radius:12px;
+  padding:4px 12px;font:800 13px system-ui;white-space:nowrap;text-shadow:0 2px 5px #000}
+#storm b{color:#c4a0ff}
+#inStorm{position:absolute;inset:0;box-shadow:inset 0 0 160px 40px rgba(150,70,255,.55);opacity:0;
+  transition:opacity .3s}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 150px 36px rgba(255,30,30,.6);opacity:0;
+  transition:opacity .25s}
+
+#map{position:absolute;left:14px;top:calc(max(8px,env(safe-area-inset-top)) + 52px);
+  width:112px;height:112px;border-radius:12px;overflow:hidden;
+  border:2px solid rgba(255,255,255,.3);background:#13324a}
+#mapC{width:100%;height:100%;display:block}
+
+/* ---------- כפתורי מגע ---------- */
+#touch{position:fixed;inset:0;z-index:7;display:none}
+#stick{position:absolute;left:0;bottom:0;width:48%;height:52%;touch-action:none}
+#sBase{position:absolute;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.1);
+  border:2px solid rgba(255,255,255,.28);opacity:0;transition:opacity .15s;pointer-events:none}
+#sKnob{position:absolute;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.55);
+  border:2px solid #fff;opacity:0;transition:opacity .15s;pointer-events:none}
+#look{position:absolute;right:0;top:0;width:52%;height:100%;touch-action:none}
+.tb{position:absolute;border-radius:50%;background:rgba(8,16,28,.62);border:2px solid rgba(255,255,255,.34);
+  display:flex;align-items:center;justify-content:center;font:900 22px system-ui;color:#fff;touch-action:none}
+.tb:active,.tb.on{background:rgba(255,210,63,.55);border-color:#ffd23f}
+#bFire{right:calc(18px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:86px;height:86px;font-size:30px}
+#bJump{right:calc(116px + env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom));width:62px;height:62px}
+#bHeal{right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:62px;height:62px}
+
+/* ---------- מסכים ---------- */
+.screen{color:#fff;position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:12px;padding:20px;text-align:center;overflow:auto;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(29,58,92,.80) 0%,rgba(13,27,42,.88) 55%,
+             rgba(7,15,24,.94) 100%);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.screen h1{margin:0;font:900 clamp(30px,8vw,54px)/1 system-ui;letter-spacing:-1px;
+  background:linear-gradient(180deg,#fff,#ffd23f);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.screen p{margin:0;max-width:430px;line-height:1.5;opacity:.88;font-size:15px}
+.gbt{pointer-events:auto;cursor:pointer;border:3px solid #0a1420;border-radius:999px;
+  padding:13px 30px;font:900 19px system-ui;background:#ffd23f;color:#1a1200;
+  box-shadow:0 6px 0 #0a1420;transition:transform .08s,box-shadow .08s}
+.gbt:active{transform:translateY(5px);box-shadow:0 1px 0 #0a1420}
+.gbt.g{background:#4ade80}
+.gbt.s{background:#e6edf5;font-size:15px;padding:10px 22px;box-shadow:0 4px 0 #0a1420}
+
+#skins{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:460px}
+.sk{width:92px;border-radius:14px;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.2);
+  padding:8px 6px;cursor:pointer;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:4px}
+.sk.on{border-color:#ffd23f;background:rgba(255,210,63,.18)}
+.sk.lock{opacity:.6}
+.sk canvas{border-radius:9px;background:rgba(0,0,0,.25)}
+.sk b{font-size:12px}
+.sk u{text-decoration:none;font-size:11px;opacity:.8}
+
+#endT{font:900 clamp(26px,7vw,44px)/1.1 system-ui;margin:0}
+#endSub{font:800 19px system-ui;opacity:.9;margin:0}
+table.res{border-collapse:collapse;font-size:15px}
+table.res td{padding:5px 14px;border-bottom:1px solid rgba(255,255,255,.14)}
+table.res td{color:#fff}
+table.res td:first-child{opacity:.72;text-align:right}
+table.res td:last-child{font-weight:900;text-align:left}
+
+#tip{position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:9;
+  background:rgba(8,16,28,.84);border:2px solid rgba(255,255,255,.3);border-radius:14px;
+  padding:9px 18px;font:900 17px system-ui;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#load{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:14px;background:#0d1b2a;font:900 17px system-ui}
+#load div{width:190px;height:9px;border-radius:9px;background:rgba(255,255,255,.16);overflow:hidden}
+
+/* ---------- טלפון ----------
+   במסך צר הכפתורים דרכו על משבצות הנשק ועל מונה השחקנים. כאן כל
+   המידע עובר שמאלה וכל הכפתורים ימינה, בלי שאף אחד נוגע בשני. */
+@media(pointer:coarse),(max-width:640px){
+  #map{width:86px;height:86px}
+  #alive{font-size:14px;padding:4px 10px}
+  #alive b{font-size:17px}
+  #alive i{font-size:11px;margin-inline-start:6px}
+  #feed{width:min(148px,40vw)}
+  .fk{font-size:10px;padding:3px 7px}
+  #vit{width:min(176px,44vw)}
+  #slots{left:14px;right:auto;bottom:calc(118px + env(safe-area-inset-bottom));
+         flex-direction:row}
+  .slot{width:42px;height:40px}
+  #gun{left:14px;right:auto;bottom:calc(66px + env(safe-area-inset-bottom));text-align:left}
+  #gname{font-size:14px}
+  #gammo{font-size:21px}
+  #bFire{right:calc(16px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
+         width:84px;height:84px}
+  #bJump{right:calc(110px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));
+         width:58px;height:58px}
+  #bHeal{right:calc(110px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));
+         width:58px;height:58px}
+}
+#load i{display:block;height:100%;width:0;background:#ffd23f;transition:width .2s}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" class="hide">
+  <div id="map"><canvas id="mapC" width="112" height="112"></canvas></div>
+  <div id="alive">נשארו <b id="aliveN">100</b><i id="killN">0 הדחות</i></div>
+  <div id="storm">הסערה מתכווצת בעוד <b id="stormT">—</b></div>
+  <div id="feed"></div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div id="hitm">✕</div>
+  <div id="vit">
+    <div class="gbar"><i id="hpF" style="width:100%"></i><span id="hpT">100</span></div>
+    <div class="gbar"><i id="shF" style="width:0"></i><span id="shT">0</span></div>
+  </div>
+  <div id="slots"></div>
+  <div id="gun"><div id="gname">אגרופים</div><div id="gammo">—</div></div>
+  <div id="inStorm"></div><div id="hurt"></div>
+</div>
+
+<div id="touch">
+  <div id="stick"><div id="sBase"></div><div id="sKnob"></div></div>
+  <div id="look"></div>
+  <div class="tb" id="bFire">🔫</div>
+  <div class="tb" id="bJump">⤒</div>
+  <div class="tb" id="bHeal">✚</div>
+</div>
+
+<div id="tip"></div>
+
+<div class="screen" id="menu">
+  <h1>האחרון על האי</h1>
+  <p>צונחים מספינת שמיים על אי עם עוד 99 יריבים. פותחים תיבות, אוספים נשקים, בורחים מהסערה.
+     מי שנשאר אחרון — מנצח.</p>
+  <div id="skins"></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+    <button class="gbt g" id="play">⬇ קפיצה לקרב</button>
+    <button class="gbt s" id="howB">איך משחקים</button>
+  </div>
+  <p id="best" style="font-size:13px;opacity:.65"></p>
+</div>
+
+<div class="screen hide" id="how">
+  <h1 style="font-size:clamp(24px,6vw,38px)">איך משחקים</h1>
+  <table class="res" id="howT"></table>
+  <button class="gbt" id="howX">הבנתי</button>
+</div>
+
+<div class="screen hide" id="end">
+  <div id="endT">#12</div>
+  <div id="endSub">מתוך 100</div>
+  <table class="res" id="endTbl"></table>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+    <button class="gbt g" id="again">עוד סיבוב</button>
+    <button class="gbt s" id="toMenu">תפריט</button>
+  </div>
+</div>
+
+<div id="load"><span>טוען את האי…</span><div><i id="loadB"></i></div></div>
+
+<script src="../lib/three.min.js"></script><script src="../lib/real3d.js"></script>
+<script>
+/* האחרון על האי — באטל רויאל תלת-ממדי.
+   (c) 2026 אלון מידנברג. נכתב מאפס: הקוד, האי, הנשקים והסקינים.
+
+   למה בוטים ולא אנשים: 100 שחקנים אמיתיים בו-זמנית דורשים שרת ייעודי
+   שרץ כל הזמן. כאן 99 הבוטים נלחמים גם אחד בשני, אז המספר יורד לבד
+   בקצב שמרגיש כמו משחק אמיתי.
+
+   הטריק לביצועים: רק הבוטים הקרובים (עד 170 יחידות) מקבלים גוף תלת-ממדי
+   מתוך מאגר קבוע. השאר קיימים כמספרים בלבד ומתעדכנים בקצב נמוך. */
+'use strict';
+const $=s=>document.querySelector(s);
+const EN=(()=>{try{return localStorage.getItem('ag_lang')==='en'}catch(e){return false}})();
+const T=(h,e)=>EN?e:h;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},
+             set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1));
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
+if(EN){document.documentElement.lang='en';document.documentElement.dir='ltr'}
+
+const COARSE=matchMedia('(pointer:coarse)').matches||innerWidth<860;
+const ISLE=250;            /* רדיוס החוף */
+const PLAYERS=100;
+
+/* ---------------- מנוע ---------------- */
+let REN,scene,cam,clock;
+const V=new THREE.Vector3(),V2=new THREE.Vector3();
+
+function initEngine(){
+  REN=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:!COARSE,powerPreference:'high-performance'});
+  R3.upgrade(REN,{exposure:1.04});
+  R3.shadowAll();
+  scene=new THREE.Scene();
+  cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.35,1400);
+  R3.sky(scene,'day',{radius:900,fogNear:120,fogFar:760});
+  R3.env(REN,scene,'day');
+  const L=R3.sun(scene,{position:[180,260,120],intensity:1.3,ambient:.5,
+                        shadowRadius:COARSE?70:95,far:700,mapSize:COARSE?1024:2048});
+  SUN=L.key;
+  clock=new THREE.Clock();
+  addEventListener('resize',resize);resize();
+}
+let SUN=null;
+function resize(){
+  if(!REN)return;
+  REN.setSize(innerWidth,innerHeight,false);
+  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+}
+
+/* ---------------- צורת האי ----------------
+   פונקציית גובה אחת שכל השאר נשען עליה: השחקן, הבוטים, התיבות והעצים
+   כולם שואלים אותה "מה הגובה כאן". חייבת להיות מהירה — היא נקראת
+   מאות פעמים בשנייה. */
+function hAt(x,z){
+  const d=Math.sqrt(x*x+z*z);
+  if(d>ISLE+46)return -6;
+  const fall=clamp((ISLE+8-d)/58,0,1);          /* יורד לים בשוליים */
+  let h=Math.sin(x*.0121)*Math.cos(z*.0103)*7.5
+       +Math.sin(x*.0287+1.7)*Math.cos(z*.0253-.6)*3.1
+       +Math.sin(x*.065-2.2)*Math.cos(z*.0594)*1.05;
+  h+=hill(x,z,-104,-86,52,19)+hill(x,z,118,64,44,15)+hill(x,z,-24,142,38,12);
+  const y=h*fall+fall*3.4-2.1;
+  /* מדף חול רדוד עד קצה השטח ההליך: אחרת נוחתים מתחת למים ורואים כחול */
+  return d<WALK?Math.max(y,.35):y;
+}
+const WALK=ISLE+12;
+function hill(x,z,cx,cz,r,hh){
+  const dx=x-cx,dz=z-cz,d2=dx*dx+dz*dz,r2=r*r;
+  if(d2>r2)return 0;
+  const t=1-d2/r2;return hh*t*t;
+}
+/* גובה הקרקע כולל גגות: מחזיר את המשטח הגבוה ביותר שמתחת ל-yFrom */
+function groundAt(x,z,yFrom){
+  let g=hAt(x,z);
+  const cell=grid.get(gkey(x,z));
+  if(cell)for(let i=0;i<cell.length;i++){
+    const b=cell[i];
+    if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&b.top<=yFrom+.6&&b.top>g)g=b.top;
+  }
+  return g;
+}
+
+/* ---------------- קרקע, ים, חוף ---------------- */
+function buildTerrain(){
+  const SEG=COARSE?110:150,SIZE=(ISLE+80)*2;
+  const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);
+  geo.rotateX(-Math.PI/2);
+  const p=geo.attributes.position,col=new Float32Array(p.count*3);
+  const cGrass=new THREE.Color('#6f9c4e'),cDark=new THREE.Color('#4d7439'),
+        cSand=new THREE.Color('#e4cf9b'),cRock=new THREE.Color('#9a9384');
+  const c=new THREE.Color();
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i),y=hAt(x,z);
+    p.setY(i,y);
+    /* חול ליד המים, סלע על הפסגות, דשא באמצע */
+    if(y<1.5)c.copy(cSand);
+    else if(y<3.2)c.copy(cSand).lerp(cGrass,(y-1.5)/1.7);
+    else if(y>15)c.copy(cGrass).lerp(cRock,clamp((y-15)/7,0,.8));
+    else c.copy(cDark).lerp(cGrass,clamp((y-3)/8,0,1));
+    const n=.9+Math.sin(x*.4)*Math.cos(z*.37)*.1;
+    col[i*3]=c.r*n;col[i*3+1]=c.g*n;col[i*3+2]=c.b*n;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  geo.computeVertexNormals();
+  const tex=R3.tex(R3.grass(21),60,60,true);
+  const mat=new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:.96,metalness:0,
+                                            envMapIntensity:.35});
+  const m=new THREE.Mesh(geo,mat);
+  m.receiveShadow=true;m.castShadow=false;m.userData.noShadow=false;
+  scene.add(m);
+
+  /* ים — מישור גדול עם גלים עדינים בשיידר הקיים של three דרך תזוזת uv */
+  const wgeo=new THREE.PlaneGeometry(2400,2400,1,1);wgeo.rotateX(-Math.PI/2);
+  const wmat=new THREE.MeshStandardMaterial({color:0x2d7fb8,roughness:.14,metalness:.25,
+                                             transparent:true,opacity:.9,envMapIntensity:1.2});
+  WATER=new THREE.Mesh(wgeo,wmat);WATER.position.y=0;
+  WATER.castShadow=false;WATER.receiveShadow=false;WATER.userData.noShadow=true;
+  scene.add(WATER);
+
+  /* קצף לבן בקו המים */
+  const fgeo=new THREE.RingGeometry(ISLE+3,ISLE+13,96);fgeo.rotateX(-Math.PI/2);
+  const foam=new THREE.Mesh(fgeo,new THREE.MeshBasicMaterial({color:0xdff2ff,transparent:true,
+    opacity:.34,depthWrite:false}));
+  foam.position.y=.35;foam.userData.noShadow=true;scene.add(foam);
+}
+let WATER=null;
+
+/* ---------------- מכשולים: רשת מרחבית ----------------
+   200+ קופסאות קיר מול 100 בוטים זה יותר מדי בדיקות בפריים. הרשת
+   מחלקת את האי לתאים של 34 יחידות, וכל בדיקה נוגעת רק בתא אחד. */
+const GC=34,grid=new Map();
+function gkey(x,z){return ((x+600)/GC|0)+','+((z+600)/GC|0)}
+function addBox(x,z,w,d,y0,y1){
+  const b={x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:y0,y1:y1,top:y1};
+  for(let gx=b.x0-GC;gx<=b.x1+GC;gx+=GC)for(let gz=b.z0-GC;gz<=b.z1+GC;gz+=GC){
+    const k=gkey(gx,gz);let c=grid.get(k);if(!c)grid.set(k,c=[]);
+    if(c.indexOf(b)<0)c.push(b);
+  }
+  return b;
+}
+function nearBoxes(x,z){return grid.get(gkey(x,z))||EMPTY}
+const EMPTY=[];
+
+/* ---------------- אזורים על המפה ---------------- */
+const ZONES=[
+  {n:T('כפר הדייגים','Fisher Village'),  x:-150, z: 128, r:34, houses:7, loot:7},
+  {n:T('מגדל השעון','Clock Tower'),      x:  26, z: -22, r:40, houses:9, loot:10},
+  {n:T('המכרה','The Mine'),              x:-104, z: -86, r:32, houses:5, loot:7},
+  {n:T('חוות האבטיחים','Melon Farm'),    x: 132, z: 150, r:34, houses:6, loot:7},
+  {n:T('תחנת הכוח','Power Station'),     x: 118, z:  64, r:30, houses:6, loot:8},
+  {n:T('העיר העתיקה','Old Town'),        x: -38, z: -176, r:36, houses:8, loot:9},
+  {n:T('המצוק','The Cliff'),             x: 176, z: -118, r:28, houses:4, loot:6},
+  {n:T('האגם','The Lake'),               x: -24, z: 142, r:26, houses:3, loot:5}
+];
+
+/* ---------------- בניינים, עצים, סלעים ----------------
+   הכול נבנה כ-InstancedMesh: כל הקירות של כל האי הם קריאת ציור אחת,
+   וכל העצים עוד שתיים. בלי זה טלפון נחנק על 30 בתים. */
+const dummy=new THREE.Object3D();
+function buildProps(){
+  const walls=[],roofs=[];
+
+  function house(cx,cz,w,d,h,rot){
+    const y0=hAt(cx,cz),t=.42,c=Math.cos(rot),s=Math.sin(rot);
+    /* הקירות נשמרים כ-AABB בלי סיבוב, אז הסיבוב מוגבל לרבעי עיגול —
+       ככה ההתנגשות נשארת מדויקת ולא "קיר בלתי נראה" באלכסון. */
+    const W=rot?d:w,D=rot?w:d;
+    const seg=(x,z,sw,sd)=>{
+      walls.push({x,z,w:sw,d:sd,h,y0});
+      addBox(x,z,sw,sd,y0,y0+h);
+    };
+    const doorW=2.6,sideDoor=ri(0,3);
+    /* ארבעה קירות; באחד מהם יש פתח כניסה בן שני חלקים */
+    const edges=[
+      {x:cx,z:cz-D/2,w:W,d:t,ax:'x'},{x:cx,z:cz+D/2,w:W,d:t,ax:'x'},
+      {x:cx-W/2,z:cz,w:t,d:D,ax:'z'},{x:cx+W/2,z:cz,w:t,d:D,ax:'z'}];
+    edges.forEach((e,i)=>{
+      if(i!==sideDoor){seg(e.x,e.z,e.w,e.d);return}
+      const len=e.ax==='x'?e.w:e.d,part=(len-doorW)/2;
+      if(part<=.3){seg(e.x,e.z,e.w,e.d);return}
+      const off=doorW/2+part/2;
+      if(e.ax==='x'){seg(e.x-off,e.z,part,e.d);seg(e.x+off,e.z,part,e.d)}
+      else{seg(e.x,e.z-off,e.w,part);seg(e.x,e.z+off,e.w,part)}
+    });
+    roofs.push({x:cx,z:cz,w:W+.8,d:D+.8,y:y0+h});
+    addBox(cx,cz,W+.8,D+.8,y0+h,y0+h+.42);
+  }
+
+  /* בתים באזורים */
+  ZONES.forEach(zo=>{
+    for(let i=0;i<zo.houses;i++){
+      const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*zo.r;
+      const x=zo.x+Math.cos(a)*rr,z=zo.z+Math.sin(a)*rr;
+      if(Math.hypot(x,z)>ISLE-18)continue;
+      house(x,z,rnd(7,13),rnd(7,12),rnd(3.6,7.2),Math.random()<.5?0:1);
+    }
+  });
+  /* כמה מחסנים בודדים בשטח הפתוח, שיהיה מחסה בדרך */
+  for(let i=0;i<22;i++){
+    const a=rnd(0,TAU),rr=rnd(40,ISLE-30);
+    const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+    if(ZONES.some(zo=>Math.hypot(x-zo.x,z-zo.z)<zo.r+14))continue;
+    house(x,z,rnd(5,8),rnd(5,8),rnd(3,4.6),Math.random()<.5?0:1);
+  }
+
+  mkInstanced(walls,R3.tex(R3.concrete(5),2,1,true),.92,0,
+    ['#d8d2c4','#cfc6b4','#e0d8c6','#c2bcae','#bfae97'],(o,i)=>{
+      dummy.position.set(o.x,o.y0+o.h/2,o.z);dummy.scale.set(o.w,o.h,o.d)});
+  mkInstanced(roofs,R3.tex(R3.wood(9),3,2,true),.78,0,
+    ['#a3603a','#8d5330','#b06c42','#7d4a2c'],(o,i)=>{
+      dummy.position.set(o.x,o.y+.21,o.z);dummy.scale.set(o.w,.42,o.d)});
+
+  /* ---- עצים ---- */
+  const trees=[];
+  for(let i=0;i<(COARSE?210:340);i++){
+    const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*(ISLE-14);
+    const x=Math.cos(a)*rr,z=Math.sin(a)*rr,y=hAt(x,z);
+    if(y<2.2)continue;                                  /* לא על החול */
+    if(nearBoxes(x,z).some(b=>x>b.x0-2&&x<b.x1+2&&z>b.z0-2&&z<b.z1+2))continue;
+    trees.push({x,z,y,s:rnd(.75,1.45),rot:rnd(0,TAU)});
+    SOLIDS.push({x,z,r:.65});
+  }
+  const trunkG=new THREE.CylinderGeometry(.26,.38,4.2,6);
+  mkInstancedG(trees,trunkG,R3.tex(R3.wood(3,['#6b4a2c','#5d3f24']),1,2,true),.95,0,
+    ['#7a5634','#6a4a2c','#86613c'],o=>{
+      dummy.position.set(o.x,o.y+2.1*o.s,o.z);dummy.scale.set(o.s,o.s,o.s);dummy.rotation.y=o.rot});
+  const leafG=new THREE.IcosahedronGeometry(2.5,0);
+  mkInstancedG(trees,leafG,null,.88,0,
+    ['#3f7a35','#4e9240','#356b2e','#5aa04a'],o=>{
+      dummy.position.set(o.x,o.y+4.3*o.s+1.1,o.z);
+      dummy.scale.set(o.s*1.12,o.s*.92,o.s*1.12);dummy.rotation.set(o.rot,o.rot*.7,.2)});
+
+  /* ---- סלעים ---- */
+  const rocks=[];
+  for(let i=0;i<(COARSE?70:110);i++){
+    const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*(ISLE-6);
+    const x=Math.cos(a)*rr,z=Math.sin(a)*rr,y=hAt(x,z);
+    if(y<.4)continue;
+    rocks.push({x,z,y,s:rnd(.7,2.6),rot:rnd(0,TAU)});
+    SOLIDS.push({x,z,r:.85});
+  }
+  mkInstancedG(rocks,new THREE.IcosahedronGeometry(1,0),null,.95,.02,
+    ['#8c8678','#9b9486','#7a7468','#a69e8e'],o=>{
+      dummy.position.set(o.x,o.y+o.s*.45,o.z);
+      dummy.scale.set(o.s*1.3,o.s*.85,o.s*1.15);dummy.rotation.set(o.rot*.3,o.rot,o.rot*.2)});
+}
+const SOLIDS=[];        /* גזעים וסלעים — התנגשות עגולה, זולה יותר מקופסה */
+
+function mkInstanced(list,tex,rough,metal,pal,place){
+  mkInstancedG(list,new THREE.BoxGeometry(1,1,1),tex,rough,metal,pal,place);
+}
+function mkInstancedG(list,geo,tex,rough,metal,pal,place){
+  if(!list.length)return null;
+  const mat=new THREE.MeshStandardMaterial({map:tex||null,roughness:rough,metalness:metal,
+                                            envMapIntensity:.5});
+  const im=new THREE.InstancedMesh(geo,mat,list.length);
+  im.castShadow=true;im.receiveShadow=true;
+  const col=new THREE.Color();
+  for(let i=0;i<list.length;i++){
+    dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);
+    place(list[i],i);
+    dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);
+    im.setColorAt(i,col.set(pal[(i*7+3)%pal.length]));
+  }
+  im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+  im.__r3s=1;scene.add(im);return im;
+}
+
+/* ---------------- דמויות ----------------
+   הדמות בנויה מקופסאות וגלילים. לא מודל אמיתי, אבל עם צללים, פרופורציות
+   נכונות והליכה מונפשת זה קורא כמו בן אדם. */
+const SKINS=[
+  {id:'scout',  n:T('סייר','Scout'),     body:'#3f6fb5',trim:'#ffd23f',skin:'#e8b58a',cost:0},
+  {id:'ranger', n:T('יער','Ranger'),     body:'#4a7a44',trim:'#d9c08a',skin:'#c98f63',cost:0},
+  {id:'ninja',  n:T('צללים','Shadow'),   body:'#2a2b3a',trim:'#ff4d6d',skin:'#8d6246',cost:900},
+  {id:'arctic', n:T('קרח','Arctic'),     body:'#dce9f4',trim:'#38bdf8',skin:'#f0c9a4',cost:1400},
+  {id:'lava',   n:T('לבה','Lava'),       body:'#5b1d16',trim:'#ff7a18',skin:'#b07048',cost:2200},
+  {id:'gold',   n:T('זהב','Gold'),       body:'#c99a19',trim:'#fff3c4',skin:'#e8b58a',cost:4000}
+];
+const BOTCOL=['#b5443f','#3f6fb5','#4a7a44','#6b4a9c','#b58a3f','#2f7d78','#a3406f','#56606e'];
+
+function makeChar(sk){
+  const g=new THREE.Group();
+  const body=new THREE.MeshStandardMaterial({color:sk.body,roughness:.68,metalness:.05,envMapIntensity:.6});
+  const trim=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.45,metalness:.2,envMapIntensity:.9});
+  const skin=new THREE.MeshStandardMaterial({color:sk.skin,roughness:.8,metalness:0});
+  const dark=new THREE.MeshStandardMaterial({color:'#242838',roughness:.7,metalness:.1});
+  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
+    m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+
+  add(new THREE.CapsuleGeometry(.30,.52,3,8),body,0,1.18,0);          /* גו */
+  add(new THREE.BoxGeometry(.78,.17,.40),trim,0,1.33,0);              /* רתמה */
+  const head=add(new THREE.SphereGeometry(.235,14,12),skin,0,1.76,0);
+  add(new THREE.SphereGeometry(.245,14,10,0,TAU,0,1.25),trim,0,1.79,0); /* קסדה */
+  add(new THREE.BoxGeometry(.30,.10,.06),dark,0,1.74,.21);            /* מגן עיניים */
+
+  const armL=new THREE.Group(),armR=new THREE.Group();
+  const arm=(grp,sgn)=>{
+    const m=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.44,3,6),body);
+    m.position.y=-.30;m.castShadow=true;grp.add(m);
+    const h=new THREE.Mesh(new THREE.SphereGeometry(.115,8,7),skin);
+    h.position.y=-.58;h.castShadow=true;grp.add(h);
+    grp.position.set(sgn*.38,1.44,0);g.add(grp);
+  };
+  arm(armL,-1);arm(armR,1);
+
+  const legL=new THREE.Group(),legR=new THREE.Group();
+  const leg=(grp,sgn)=>{
+    const m=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.50,3,6),dark);
+    m.position.y=-.34;m.castShadow=true;grp.add(m);
+    const f=new THREE.Mesh(new THREE.BoxGeometry(.21,.12,.34),trim);
+    f.position.set(0,-.66,.07);f.castShadow=true;grp.add(f);
+    grp.position.set(sgn*.17,.88,0);g.add(grp);
+  };
+  leg(legL,-1);leg(legR,1);
+
+  /* נשק ביד ימין */
+  const gun=new THREE.Group();
+  const gm=new THREE.MeshStandardMaterial({color:'#31353f',roughness:.42,metalness:.65,envMapIntensity:1});
+  const gb=new THREE.Mesh(new THREE.BoxGeometry(.11,.13,.78),gm);gb.position.z=.26;gb.castShadow=true;
+  const gh=new THREE.Mesh(new THREE.BoxGeometry(.09,.26,.12),gm);gh.position.set(0,-.17,.02);gh.castShadow=true;
+  gun.add(gb,gh);gun.position.set(0,-.56,.26);armR.add(gun);
+
+  /* הבזק קנה */
+  const flash=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6),
+    new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:0,depthWrite:false}));
+  flash.position.z=.70;flash.userData.noShadow=true;gun.add(flash);
+
+  /* מצנח — מוסתר עד שפותחים */
+  const chute=new THREE.Group();
+  const cm=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.85,metalness:0,
+    side:THREE.DoubleSide,envMapIntensity:.7});
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1.5,16,10,0,TAU,0,Math.PI/2.1),cm);
+  dome.position.y=2.9;dome.castShadow=true;chute.add(dome);
+  const lm=new THREE.LineBasicMaterial({color:0xdedede});
+  for(let i=0;i<6;i++){
+    const a=i/6*TAU,pts=[new THREE.Vector3(Math.cos(a)*1.4,2.85,Math.sin(a)*1.4),
+                         new THREE.Vector3(0,1.5,0)];
+    chute.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm));
+  }
+  chute.visible=false;g.add(chute);
+
+  g.userData={armL,armR,legL,legR,gun,flash,chute,head,ph:0,bodyMat:body,trimMat:trim};
+  return g;
+}
+
+/* ---------------- שחקן ---------------- */
+const P={x:0,z:0,y:0,vy:0,yaw:0,pitch:-.12,hp:100,shield:0,ground:true,
+  state:'menu',slot:0,kills:0,dmg:0,heal:null,healT:0,sprint:0,
+  guns:[null,null],packs:{band:0,kit:0,pot:0},reload:0,fireCool:0,mesh:null,shake:0,chuteT:0};
+let PSKIN=SKINS[0];
+
+function resetPlayer(){
+  P.hp=100;P.shield=0;P.vy=0;P.kills=0;P.dmg=0;P.slot=0;P.guns=[null,null];
+  P.packs={band:1,kit:0,pot:0};P.reload=0;P.fireCool=0;P.heal=null;P.healT=0;
+  P.state='bus';P.pitch=-.12;P.shake=0;P.chuteT=0;
+}
+
+/* ---------------- מצלמה מאחורי הגב ----------------
+   אין מצב עיניים — ביקשת במפורש. המצלמה תמיד מאחור, ונמשכת פנימה
+   כשיש קיר ביניה לבין השחקן, אחרת רואים את תוך הקיר. */
+const CAMOFF={back:6.4,up:2.5,side:1.15};
+function updateCam(dt){
+  const hy=P.y+1.55;
+  const cp=Math.cos(P.pitch),sp=Math.sin(P.pitch);
+  const fx=Math.sin(P.yaw)*cp,fz=Math.cos(P.yaw)*cp;
+  const bx=CAMOFF.back;
+  /* נקודת היעד של המצלמה */
+  const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
+  let tx=P.x-fx*bx+rx*CAMOFF.side, ty=hy-sp*bx+CAMOFF.up, tz=P.z-fz*bx+rz*CAMOFF.side;
+  /* מניעת חדירה לקירות ולקרקע */
+  const steps=7;
+  for(let i=1;i<=steps;i++){
+    const t=i/steps,sx=lerp(P.x,tx,t),sy=lerp(hy,ty,t),sz=lerp(P.z,tz,t);
+    if(sy<hAt(sx,sz)+.6||inSolid(sx,sy,sz)){
+      const b=(i-1)/steps;
+      tx=lerp(P.x,tx,b);ty=lerp(hy,ty,b);tz=lerp(P.z,tz,b);break;
+    }
+  }
+  const k=1-Math.pow(.0016,dt);
+  cam.position.lerp(V.set(tx,ty,tz),k);
+  cam.lookAt(P.x+fx*3,hy-sp*3+.25,P.z+fz*3);
+  if(P.shake>0){
+    const s=P.shake;
+    cam.position.x+=rnd(-s,s);cam.position.y+=rnd(-s,s);cam.position.z+=rnd(-s,s);
+    P.shake=Math.max(0,P.shake-dt*2.4);
+  }
+}
+function inSolid(x,y,z){
+  const c=nearBoxes(x,z);
+  for(let i=0;i<c.length;i++){const b=c[i];
+    if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y>b.y0&&y<b.y1)return true}
+  return false;
+}
+
+/* ---------------- תנועה והתנגשות ---------------- */
+function moveEntity(e,dx,dz,rad){
+  let nx=e.x+dx,nz=e.z+dz;
+  /* קופסאות: דוחפים החוצה בציר הרדוד יותר */
+  const c=nearBoxes(nx,nz);
+  for(let i=0;i<c.length;i++){
+    const b=c[i];
+    if(e.y+1.5<b.y0||e.y+.35>b.y1)continue;              /* מעל הגג או מתחת */
+    if(nx>b.x0-rad&&nx<b.x1+rad&&nz>b.z0-rad&&nz<b.z1+rad){
+      const pL=nx-(b.x0-rad),pR=(b.x1+rad)-nx,pD=nz-(b.z0-rad),pU=(b.z1+rad)-nz;
+      const m=Math.min(pL,pR,pD,pU);
+      if(m===pL)nx=b.x0-rad;else if(m===pR)nx=b.x1+rad;
+      else if(m===pD)nz=b.z0-rad;else nz=b.z1+rad;
+    }
+  }
+  /* גזעים וסלעים */
+  for(let i=0;i<SOLIDS.length;i++){
+    const s=SOLIDS[i],ddx=nx-s.x,ddz=nz-s.z,rr=s.r+rad;
+    if(Math.abs(ddx)>rr||Math.abs(ddz)>rr)continue;
+    const d=Math.hypot(ddx,ddz);
+    if(d<rr&&d>.001){nx=s.x+ddx/d*rr;nz=s.z+ddz/d*rr}
+  }
+  /* לא יוצאים מהאי אל הים העמוק */
+  const d2=Math.hypot(nx,nz);
+  if(d2>WALK-2){nx=nx/d2*(WALK-2);nz=nz/d2*(WALK-2)}
+  e.x=nx;e.z=nz;
+}
+
+/* ---------------- נשקים ----------------
+   אין מחסן תחמושת שנגמר: יש מחסנית וטעינה מחדש. ילד שנתקע בלי כדורים
+   באמצע משחק של עשר דקות פשוט סוגר את הדף. */
+const GUNS=[
+  {id:'pistol',n:T('אקדח','Pistol'),      emo:'🔫',dmg:26, rate:.34,range:72, spread:.013,mag:12,rl:1.15,auto:false,score:1},
+  {id:'smg',   n:T('תת-מקלע','SMG'),      emo:'💨',dmg:15, rate:.085,range:50,spread:.034,mag:30,rl:1.55,auto:true, score:2},
+  {id:'shot',  n:T('רובה ציד','Shotgun'), emo:'💥',dmg:12, rate:.82,range:28, spread:.070,mag:6, rl:2.0, auto:false,score:3,pel:8},
+  {id:'rifle', n:T('רובה סער','Rifle'),   emo:'🎯',dmg:33, rate:.40,range:150,spread:.007,mag:20,rl:1.85,auto:true, score:4},
+  {id:'snipe', n:T('צלפת','Sniper'),      emo:'🔭',dmg:92, rate:1.5, range:320,spread:.001,mag:5, rl:2.5, auto:false,score:5}
+];
+const RAR=[{n:T('רגיל','Common'),c:'#b9c0cb',m:1},{n:T('נדיר','Rare'),c:'#5bd96a',m:1.12},
+           {n:T('אפי','Epic'),c:'#51a8ff',m:1.26},{n:T('אגדי','Legendary'),c:'#c179ff',m:1.42},
+           {n:T('זהב','Gold'),c:'#ffc83d',m:1.6}];
+function mkGun(gi,rr){
+  const g=GUNS[gi];
+  return {g,rar:rr,ammo:g.mag,dmg:Math.round(g.dmg*RAR[rr].m)};
+}
+function rollGun(){
+  const w=[30,26,20,16,8],t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t,gi=0;
+  for(;gi<w.length;gi++){r-=w[gi];if(r<=0)break}
+  gi=Math.min(gi,4);
+  const rw=[42,28,17,9,4];let r2=Math.random()*100,rr=0;
+  for(;rr<rw.length;rr++){r2-=rw[rr];if(r2<=0)break}
+  return mkGun(gi,Math.min(rr,4));
+}
+function gunLabel(w){return w?w.g.emo+' '+w.g.n:T('אגרופים','Fists')}
+
+/* ---------------- שלל ---------------- */
+const chests=[],drops=[];
+let chestG,chestM,chestGlow;
+function buildLoot(){
+  chestG=new THREE.BoxGeometry(1.15,.8,.8);
+  chestM=new THREE.MeshStandardMaterial({color:'#c98b2e',roughness:.5,metalness:.35,
+    emissive:new THREE.Color('#6b4000'),emissiveIntensity:.5,envMapIntensity:1});
+  ZONES.forEach(zo=>{
+    for(let i=0;i<zo.loot;i++){
+      const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*zo.r;
+      addChest(zo.x+Math.cos(a)*rr,zo.z+Math.sin(a)*rr);
+    }
+  });
+  for(let i=0;i<26;i++){               /* תיבות פזורות בשטח הפתוח */
+    const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*(ISLE-24);
+    addChest(Math.cos(a)*rr,Math.sin(a)*rr);
+  }
+}
+function addChest(x,z){
+  if(Math.hypot(x,z)>ISLE-12)return;
+  let y=hAt(x,z);if(y<1.2)return;
+  if(inSolid(x,y+.5,z))return;
+  const m=new THREE.Mesh(chestG,chestM);
+  m.position.set(x,y+.42,z);m.rotation.y=rnd(0,TAU);
+  m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  const halo=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,7,10,1,true),
+    new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.14,
+      side:THREE.DoubleSide,depthWrite:false}));
+  halo.position.set(x,y+3.5,z);halo.userData.noShadow=true;scene.add(halo);
+  chests.push({x,z,y,open:false,mesh:m,halo});
+}
+const DROPG={}, DROPM={};
+function dropItem(x,z,kind,gun){
+  const y=groundAt(x,z,999)+.3;
+  if(!DROPG.box){
+    DROPG.box=new THREE.BoxGeometry(.42,.42,.42);
+    DROPG.cyl=new THREE.CylinderGeometry(.2,.2,.42,8);
+  }
+  const col=kind==='gun'?RAR[gun.rar].c:kind==='pot'?'#38bdf8':kind==='kit'?'#ffffff':'#ff8fa3';
+  if(!DROPM[col])DROPM[col]=new THREE.MeshStandardMaterial({color:col,roughness:.4,metalness:.3,
+    emissive:new THREE.Color(col),emissiveIntensity:.45,envMapIntensity:1});
+  const m=new THREE.Mesh(kind==='gun'?DROPG.box:DROPG.cyl,DROPM[col]);
+  m.position.set(x,y+.5,z);m.castShadow=true;scene.add(m);
+  drops.push({x,z,y:y+.5,kind,gun,mesh:m,t:rnd(0,6)});
+}
+function openChest(c){
+  c.open=true;
+  c.mesh.rotation.x=-.85;c.mesh.position.y=c.y+.55;
+  c.mesh.material=chestM;
+  scene.remove(c.halo);
+  const n=ri(2,3);
+  for(let i=0;i<n;i++){
+    const a=rnd(0,TAU),d=rnd(.9,1.9);
+    const x=c.x+Math.cos(a)*d,z=c.z+Math.sin(a)*d;
+    const r=Math.random();
+    if(r<.52)dropItem(x,z,'gun',rollGun());
+    else if(r<.72)dropItem(x,z,'band');
+    else if(r<.88)dropItem(x,z,'pot');
+    else dropItem(x,z,'kit');
+  }
+  sfx('chest');
+}
+
+/* ---------------- הסערה ----------------
+   שישה שלבים: המתנה, ואז התכווצות אל מרכז חדש. בערך תשע דקות סך הכול. */
+const PHASES=[
+  {hold:62,move:56,r:168,dps:1},{hold:52,move:50,r:116,dps:2},
+  {hold:46,move:44,r: 74,dps:3},{hold:40,move:38,r: 42,dps:5},
+  {hold:32,move:33,r: 19,dps:8},{hold:26,move:30,r:  5,dps:12}
+];
+const storm={cx:0,cz:0,r:ISLE+30,tcx:0,tcz:0,tr:ISLE+30,fcx:0,fcz:0,fr:ISLE+30,
+             phase:-1,t:0,mode:'hold',dps:0,mesh:null};
+function buildStorm(){
+  if(storm.mesh){scene.remove(storm.mesh);storm.mesh=null}
+  const g=new THREE.CylinderGeometry(1,1,260,64,1,true);
+  const m=new THREE.MeshBasicMaterial({color:0x9b5cff,transparent:true,opacity:.26,
+    side:THREE.DoubleSide,depthWrite:false});
+  storm.mesh=new THREE.Mesh(g,m);storm.mesh.position.y=90;
+  storm.mesh.userData.noShadow=true;storm.mesh.renderOrder=2;
+  scene.add(storm.mesh);
+  storm.phase=-1;storm.mode='hold';storm.t=40;storm.dps=0;
+  storm.cx=storm.tcx=storm.fcx=0;storm.cz=storm.tcz=storm.fcz=0;
+  storm.r=storm.tr=storm.fr=ISLE+30;
+}
+function stepStorm(dt){
+  storm.t-=dt;
+  if(storm.t<=0){
+    if(storm.mode==='hold'){
+      const i=storm.phase+1;
+      if(i<PHASES.length){
+        const ph=PHASES[i];
+        storm.phase=i;storm.mode='move';storm.t=ph.move;storm.dps=ph.dps;
+        storm.fcx=storm.cx;storm.fcz=storm.cz;storm.fr=storm.r;
+        const span=Math.max(0,storm.r-ph.r)*.62,a=rnd(0,TAU),d=Math.random()*span;
+        storm.tcx=clamp(storm.cx+Math.cos(a)*d,-ISLE*.6,ISLE*.6);
+        storm.tcz=clamp(storm.cz+Math.sin(a)*d,-ISLE*.6,ISLE*.6);
+        storm.tr=ph.r;
+      }else{storm.t=999}
+    }else{
+      storm.mode='hold';storm.cx=storm.tcx;storm.cz=storm.tcz;storm.r=storm.tr;
+      storm.t=PHASES[Math.min(storm.phase+1,PHASES.length-1)].hold;
+    }
+  }
+  if(storm.mode==='move'){
+    const ph=PHASES[storm.phase],k=1-storm.t/ph.move;
+    storm.cx=lerp(storm.fcx,storm.tcx,k);storm.cz=lerp(storm.fcz,storm.tcz,k);
+    storm.r=lerp(storm.fr,storm.tr,k);
+  }
+  storm.mesh.position.set(storm.cx,90,storm.cz);
+  storm.mesh.scale.set(Math.max(storm.r,.5),1,Math.max(storm.r,.5));
+  storm.mesh.material.opacity=.2+Math.sin(TIME*2.2)*.06;
+}
+function outOfStorm(x,z){return Math.hypot(x-storm.cx,z-storm.cz)>storm.r}
+
+/* ---------------- בוטים ---------------- */
+const NAMES=['דניאל','יואב','שירה','איתי','נועה','עומר','רוני','מאיה','אדם','ליאור','תמר','גיא',
+  'אלה','בר','הדר','יונתן','שחר','אורי','טל','נועם','עידן','רותם','אביב','יהלי','ניצן','אמיר',
+  'Alex','Sam','Max','Leo','Nova','Kai','Jay','Zoe','Finn','Rex','Ace','Echo','Vex','Luna','Pix'];
+const bots=[];
+let aliveCount=PLAYERS,MESHPOOL=[],MESHCAP=COARSE?12:18;
+
+function buildBots(){
+  bots.length=0;
+  const used=new Set();
+  for(let i=0;i<PLAYERS-1;i++){
+    let nm;let guard=0;
+    do{nm=NAMES[ri(0,NAMES.length-1)]+(Math.random()<.45?ri(2,99):'');}while(used.has(nm)&&guard++<40);
+    used.add(nm);
+    const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*(ISLE-30);
+    const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+    bots.push({x,z,y:hAt(x,z),vy:0,yaw:rnd(0,TAU),hp:100,shield:ri(0,1)*50,alive:true,
+      name:nm,col:BOTCOL[i%BOTCOL.length],mesh:null,
+      skill:rnd(.35,1),gun:rollGun(),fire:rnd(0,1.5),think:rnd(0,1),
+      tx:x,tz:z,tgt:null,strafe:Math.random()<.5?1:-1,ph:rnd(0,6),landT:rnd(2,16)});
+  }
+  if(!MESHPOOL.length)for(let i=0;i<MESHCAP;i++){
+    const sk={body:'#888',trim:'#fff',skin:'#e8b58a'};
+    const m=makeChar(sk);m.visible=false;scene.add(m);MESHPOOL.push({m,bot:null});
+  }else MESHPOOL.forEach(s=>{s.bot=null;s.m.visible=false});
+  aliveCount=PLAYERS;
+}
+function botMesh(b){
+  if(b.mesh)return b.mesh;
+  for(let i=0;i<MESHPOOL.length;i++)if(!MESHPOOL[i].bot){
+    const s=MESHPOOL[i];s.bot=b;b.mesh=s.m;s.m.visible=true;
+    paintChar(s.m,b.col);
+    return s.m;
+  }
+  return null;
+}
+function freeMesh(b){
+  if(!b.mesh)return;
+  for(let i=0;i<MESHPOOL.length;i++)if(MESHPOOL[i].bot===b){
+    MESHPOOL[i].bot=null;MESHPOOL[i].m.visible=false;break}
+  b.mesh=null;
+}
+function paintChar(g,col){
+  if(g.userData.col===col)return;
+  g.userData.col=col;
+  if(g.userData.bodyMat)g.userData.bodyMat.color.set(col);
+}
+
+/* ---------------- ירי ----------------
+   פגיעה מיידית (hitscan) ולא קליעים מעופפים: בדפדפן על טלפון זה ההבדל
+   בין משחק שמרגיש מדויק לבין משחק שמרגיש שבור. */
+function clearPath(ox,oy,oz,tx,ty,tz){
+  const dx=tx-ox,dy=ty-oy,dz=tz-oz,len=Math.hypot(dx,dy,dz);
+  const n=Math.min(70,Math.max(3,len/1.3|0));
+  for(let i=1;i<n;i++){
+    const t=i/n,x=ox+dx*t,y=oy+dy*t,z=oz+dz*t;
+    if(y<hAt(x,z)-.25)return false;
+    if(inSolid(x,y,z))return false;
+  }
+  return true;
+}
+function rayHit(ox,oy,oz,dx,dy,dz,range){
+  let best=null,bd=range;
+  for(let i=0;i<bots.length;i++){
+    const b=bots[i];if(!b.alive)continue;
+    const px=b.x-ox,py=b.y+1.05-oy,pz=b.z-oz;
+    const t=px*dx+py*dy+pz*dz;
+    if(t<.5||t>bd)continue;
+    const ex=px-dx*t,ey=py-dy*t,ez=pz-dz*t;
+    if(ex*ex+ey*ey+ez*ez>.42)continue;                    /* רדיוס פגיעה ~0.65 */
+    if(!clearPath(ox,oy,oz,b.x,b.y+1.05,b.z))continue;
+    best=b;bd=t;
+  }
+  return {bot:best,d:bd,x:ox+dx*bd,y:oy+dy*bd,z:oz+dz*bd};
+}
+
+const tracers=[];
+function buildFx(){
+  const lm=new THREE.LineBasicMaterial({color:0xfff0a8,transparent:true,opacity:.9});
+  for(let i=0;i<22;i++){
+    const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);
+    const l=new THREE.Line(g,lm.clone());l.visible=false;l.frustumCulled=false;
+    l.userData.noShadow=true;scene.add(l);tracers.push({l,t:0});
+  }
+  const sm=new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:1,depthWrite:false});
+  for(let i=0;i<14;i++){
+    const m=new THREE.Mesh(new THREE.SphereGeometry(.17,7,5),sm.clone());
+    m.visible=false;m.userData.noShadow=true;scene.add(m);sparks.push({m,t:0});
+  }
+}
+const sparks=[];
+function tracer(ax,ay,az,bx,by,bz,col){
+  for(let i=0;i<tracers.length;i++)if(tracers[i].t<=0){
+    const tr=tracers[i],p=tr.l.geometry.attributes.position;
+    p.setXYZ(0,ax,ay,az);p.setXYZ(1,bx,by,bz);p.needsUpdate=true;
+    tr.l.material.color.set(col||0xfff0a8);tr.l.visible=true;tr.t=.07;return;
+  }
+}
+function spark(x,y,z,col){
+  for(let i=0;i<sparks.length;i++)if(sparks[i].t<=0){
+    const s=sparks[i];s.m.position.set(x,y,z);s.m.material.color.set(col||0xffd9a0);
+    s.m.scale.setScalar(1);s.m.material.opacity=1;s.m.visible=true;s.t=.22;return;
+  }
+}
+function stepFx(dt){
+  for(let i=0;i<tracers.length;i++){const t=tracers[i];
+    if(t.t>0&&(t.t-=dt)<=0)t.l.visible=false}
+  for(let i=0;i<sparks.length;i++){const s=sparks[i];
+    if(s.t>0){s.t-=dt;s.m.scale.setScalar(1+(.22-s.t)*7);s.m.material.opacity=Math.max(0,s.t/.22);
+      if(s.t<=0)s.m.visible=false}}
+}
+
+/* ---------------- נזק ---------------- */
+function hurtBot(b,dmg,byPlayer){
+  if(!b.alive)return;
+  let d=dmg;
+  if(b.shield>0){const a=Math.min(b.shield,d);b.shield-=a;d-=a}
+  b.hp-=d;
+  if(byPlayer){P.dmg+=dmg;flashHit()}
+  if(b.hp<=0){
+    /* בלם אחד לכל ההדחות שלא שלי. בלי זה 60 בוטים נלחמים בו-זמנית
+       ליד השחקן והמשחק נגמר בדקה. הדחה שלי אף פעם לא נבלמת. */
+    if(!byPlayer&&aliveCount<=wantAlive(matchT)+1){b.hp=1;b.shield=0;return}
+    b.alive=false;freeMesh(b);aliveCount--;
+    if(byPlayer){P.kills++;feed(T('הדחת את ','You knocked out ')+b.name,true);sfx('kill')}
+    else feed(b.name+T(' הודח','  eliminated'),false);
+    dropLoot(b);
+    if(aliveCount<=1&&P.state!=='dead')finish(true);
+  }
+}
+function dropLoot(b){
+  if(Math.random()<.6)dropItem(b.x+rnd(-1,1),b.z+rnd(-1,1),'gun',b.gun);
+  if(Math.random()<.5)dropItem(b.x+rnd(-1.4,1.4),b.z+rnd(-1.4,1.4),Math.random()<.5?'band':'pot');
+}
+function hurtPlayer(dmg,src){
+  if(P.state==='dead')return;
+  let d=dmg;
+  if(P.shield>0){const a=Math.min(P.shield,d);P.shield-=a;d-=a}
+  P.hp-=d;P.shake=Math.min(.42,P.shake+dmg*.011);
+  P.heal=null;                                   /* פגיעה מבטלת ריפוי */
+  const h=$('#hurt');h.style.opacity=Math.min(.95,dmg/38);
+  setTimeout(()=>h.style.opacity=0,130);
+  if(P.hp<=0){P.hp=0;finish(false,src)}
+}
+
+/* ---------------- בינה של הבוטים ---------------- */
+const MAXENG=COARSE?3:4;
+let engaged=0;
+function stepBots(dt){
+  const px=P.x,pz=P.z,playerUp=P.state==='ground';
+  engaged=0;
+  P.loud=Math.max(0,(P.loud||0)-dt);
+  FAR_T-=dt;const doFar=FAR_T<=0;if(doFar)FAR_T=.34;
+  for(let i=0;i<bots.length;i++){
+    const b=bots[i];if(!b.alive)continue;
+    const dp=Math.hypot(b.x-px,b.z-pz);
+    if(dp<140)nearBot(b,dt,dp,playerUp);
+    else{freeMesh(b);if(doFar)farBot(b,.34)}
+  }
+  if(doFar)farFights(.34);
+}
+let FAR_T=0;
+
+function nearBot(b,dt,dp,playerUp){
+  b.think-=dt;
+  /* מטרה: השחקן אם קרוב ובקו ראייה, אחרת בוט אחר */
+  if(b.onMe&&(dp>72||!playerUp))b.onMe=false;
+  if(b.onMe&&engaged<MAXENG){engaged++}else if(b.onMe){b.onMe=false}
+  if(b.think<=0){
+    b.think=rnd(.3,.75);b.tgt=null;
+    /* מי שכבר נלחם בי ממשיך; חדש נכנס רק אם יש מקום בתקרה, אם אני
+       בשדה הראייה שלו או אם יריתי לאחרונה. בלי זה עשרה בוטים יורים
+       בבת אחת והשחקן מת בארבע שניות. */
+    /* ארבעים השניות הראשונות הן זמן ביזה: הבוטים עסוקים בתיבות ולא
+       פותחים עליי אש מרחוק. בלי זה נוחתים בלי נשק ומתים מיד. */
+    const reach=matchT<40?16:55;
+    const seeMe=playerUp&&dp<reach&&clearPath(b.x,b.y+1.1,b.z,P.x,P.y+1.2,P.z);
+    let cone=true;
+    if(seeMe&&!b.onMe){
+      const ang=Math.atan2(P.x-b.x,P.z-b.z),df=Math.abs(((ang-b.yaw+Math.PI*3)%(Math.PI*2))-Math.PI);
+      cone=df<1.15||P.loud>0||dp<13;
+    }
+    if(seeMe&&(b.onMe||(cone&&engaged<MAXENG))){
+      if(!b.onMe){b.onMe=true;engaged++;b.fire=Math.max(b.fire,rnd(.35,.8))}
+      b.tgt={p:true,x:P.x,z:P.z};
+    }
+    else{
+      b.onMe=false;
+      let bd=48,bt=null;
+      for(let k=0;k<bots.length;k++){
+        const o=bots[k];if(o===b||!o.alive)continue;
+        const d=Math.hypot(o.x-b.x,o.z-b.z);
+        if(d<bd){bd=d;bt=o}
+      }
+      if(bt)b.tgt={p:false,o:bt,x:bt.x,z:bt.z};
+    }
+    if(!b.tgt){                                  /* אין קרב — לזוז פנימה או לשלל */
+      if(outOfStorm(b.x,b.z)){
+        const a=Math.atan2(storm.cz-b.z,storm.cx-b.x);
+        b.tx=storm.cx-Math.cos(a)*storm.r*.55;b.tz=storm.cz-Math.sin(a)*storm.r*.55;
+      }else if(Math.random()<.5){
+        let bd=1e9,bc=null;
+        for(let k=0;k<chests.length;k++){const c=chests[k];if(c.open)continue;
+          const d=Math.hypot(c.x-b.x,c.z-b.z);if(d<bd){bd=d;bc=c}}
+        if(bc&&bd<110){b.tx=bc.x;b.tz=bc.z}
+      }else{
+        const a=rnd(0,TAU),d=rnd(12,40);
+        b.tx=clamp(b.x+Math.cos(a)*d,-ISLE+16,ISLE-16);
+        b.tz=clamp(b.z+Math.sin(a)*d,-ISLE+16,ISLE-16);
+      }
+    }
+  }
+  /* תנועה */
+  let gx,gz,spd=5.4;
+  if(b.tgt){
+    gx=b.tgt.p?P.x:b.tgt.o.x;gz=b.tgt.p?P.z:b.tgt.o.z;
+    const d=Math.hypot(gx-b.x,gz-b.z);
+    b.yaw=Math.atan2(gx-b.x,gz-b.z);
+    if(d<14){                                    /* קרוב — לרוץ הצידה, לא ישר */
+      gx=b.x+Math.cos(b.yaw)*b.strafe*7;gz=b.z-Math.sin(b.yaw)*b.strafe*7;
+      if(Math.random()<.012)b.strafe*=-1;
+    }
+    spd=6.1;
+  }else{gx=b.tx;gz=b.tz;b.yaw=Math.atan2(gx-b.x,gz-b.z)}
+  const dd=Math.hypot(gx-b.x,gz-b.z);
+  if(dd>1.2){
+    const k=spd*dt/dd;
+    moveEntity(b,(gx-b.x)*k,(gz-b.z)*k,.42);
+    b.ph+=spd*dt;
+  }
+  /* כבידה ופתיחת תיבות */
+  const g=groundAt(b.x,b.z,b.y+1);
+  if(b.y>g+.05){b.vy-=26*dt;b.y+=b.vy*dt;if(b.y<g){b.y=g;b.vy=0}}else{b.y=g;b.vy=0}
+  for(let k=0;k<chests.length;k++){const c=chests[k];
+    if(!c.open&&Math.abs(c.x-b.x)<2.2&&Math.abs(c.z-b.z)<2.2){openChest(c);
+      if(Math.random()<.6)b.gun=rollGun();break}}
+  /* ירי */
+  b.fire-=dt;
+  if(b.tgt&&b.fire<=0){
+    const tx=b.tgt.p?P.x:b.tgt.o.x,tz=b.tgt.p?P.z:b.tgt.o.z,ty=(b.tgt.p?P.y:b.tgt.o.y)+1.1;
+    const d=Math.hypot(tx-b.x,tz-b.z);
+    b.fire=b.gun.g.rate*rnd(1.3,2.4)/Math.max(.4,b.skill);
+    if(b.tgt.p)b.fire*=1.6;                       /* קצב איטי יותר מולי */
+    if(d<b.gun.g.range&&clearPath(b.x,b.y+1.1,b.z,tx,ty,tz)){
+      tracer(b.x,b.y+1.3,b.z,tx,ty,tz,0xffb86b);
+      let acc=clamp(b.skill*(1-d/(b.gun.g.range*1.25)),.05,.8);
+      if(b.tgt.p)acc*=.46;                        /* השחקן לא יריב בין שווים */
+      if(Math.random()<acc){
+        spark(tx,ty,tz,0xff8a5a);
+        let dmg=b.gun.dmg*(b.gun.g.pel?b.gun.g.pel*.42:1);
+        if(b.tgt.p)hurtPlayer(dmg*.55,b.name);else hurtBot(b.tgt.o,dmg,false);
+      }
+    }
+  }
+  /* סערה */
+  if(outOfStorm(b.x,b.z)){b.stormT=(b.stormT||0)+dt;
+    if(b.stormT>=1){b.stormT=0;hurtBot(b,storm.dps,false)}}
+  /* גוף */
+  const m=botMesh(b);
+  if(m){
+    m.position.set(b.x,b.y,b.z);m.rotation.y=b.yaw;
+    animChar(m,b.ph,dd>1.2);
+    paintChar(m,b.col);
+  }
+}
+function farBot(b,dt){
+  if(outOfStorm(b.x,b.z)){
+    const a=Math.atan2(storm.cz-b.z,storm.cx-b.x);
+    b.x+=Math.cos(a)*6.2*dt;b.z+=Math.sin(a)*6.2*dt;
+    b.stormT=(b.stormT||0)+dt;
+    if(b.stormT>=1){b.stormT=0;hurtBot(b,storm.dps,false)}
+  }else{
+    if(Math.hypot(b.x-b.tx,b.z-b.tz)<3||Math.random()<.02){
+      const a=rnd(0,TAU),d=rnd(20,70);
+      b.tx=clamp(storm.cx+Math.cos(a)*Math.min(d,storm.r*.8),-ISLE+14,ISLE-14);
+      b.tz=clamp(storm.cz+Math.sin(a)*Math.min(d,storm.r*.8),-ISLE+14,ISLE-14);
+    }
+    const dd=Math.hypot(b.tx-b.x,b.tz-b.z);
+    if(dd>.5){b.x+=(b.tx-b.x)/dd*5.2*dt;b.z+=(b.tz-b.z)/dd*5.2*dt}
+  }
+  b.y=hAt(b.x,b.z);
+}
+/* קרבות בין בוטים רחוקים.
+   בלי בקרה זה רץ פרוע: בניסיון הראשון 44 בוטים מתו ב-20 שניות והמשחק
+   נגמר לפני שהספקתי לנחות. לכן יש עקומה: כמה אמורים להיות בחיים בזמן
+   הזה. אם יש יותר מדי, מדיחים — אבל תמיד דרך קרב אמיתי בין שני בוטים
+   שבאמת נמצאים אחד ליד השני, כדי שההדחות ייפלו באזורים הנכונים. */
+const MATCH_LEN=540;
+function wantAlive(t){
+  return 1+(PLAYERS-1)*Math.pow(1-clamp(t/MATCH_LEN,0,1),1.35);
+}
+function farFights(dt){
+  let over=aliveCount-wantAlive(matchT);
+  if(over<=0)return;
+  let budget=Math.min(3,Math.ceil(over/4));
+  /* קודם זוגות שבאמת נפגשו */
+  for(let i=0;i<bots.length&&budget>0;i++){
+    const a=bots[i];
+    if(!a.alive||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
+    for(let k=i+1;k<bots.length;k++){
+      const b=bots[k];if(!b.alive)continue;
+      const dx=a.x-b.x,dz=a.z-b.z;
+      if(dx*dx+dz*dz>900)continue;                /* ~30 יחידות */
+      const loser=(a.hp+a.shield)*a.skill<(b.hp+b.shield)*b.skill?a:b,win=loser===a?b:a;
+      hurtBot(loser,999,false);
+      win.hp=Math.max(22,win.hp-rnd(8,38));
+      budget--;break;
+    }
+  }
+  /* אם אף אחד לא נפגש, הסערה לוקחת את החלשים */
+  for(let i=0;i<bots.length&&budget>0;i++){
+    const a=bots[i];
+    if(!a.alive||Math.hypot(a.x-P.x,a.z-P.z)<140)continue;
+    if(!outOfStorm(a.x,a.z)&&Math.random()>.25)continue;
+    hurtBot(a,999,false);budget--;
+  }
+}
+function animChar(m,ph,moving){
+  const u=m.userData;
+  const s=moving?Math.sin(ph*2.1)*.72:Math.sin(TIME*1.6)*.05;
+  u.legL.rotation.x=s;u.legR.rotation.x=-s;
+  u.armL.rotation.x=-s*.55;
+  u.armR.rotation.x=-.25;u.armR.rotation.y=0;
+  if(moving)m.position.y+=Math.abs(Math.sin(ph*2.1))*.055;
+}
+
+/* ---------------- ספינת השמיים ----------------
+   לא אוטובוס ולא צהוב: ספינה מרחפת משלנו, עם בלון נושא ומנועים זוהרים. */
+let BUS=null,busT=0,busLen=27,busA=0;
+function buildBus(){
+  const g=new THREE.Group();
+  const hull=new THREE.Mesh(new THREE.SphereGeometry(5.6,20,14),
+    new THREE.MeshStandardMaterial({color:'#d8e3ee',roughness:.52,metalness:.22,envMapIntensity:1}));
+  hull.scale.set(1,.72,3.1);g.add(hull);
+  const stripe=new THREE.Mesh(new THREE.TorusGeometry(5.3,.34,8,24),
+    new THREE.MeshStandardMaterial({color:'#ffd23f',roughness:.4,metalness:.4,
+      emissive:new THREE.Color('#5a4300'),emissiveIntensity:.6}));
+  stripe.rotation.y=Math.PI/2;stripe.scale.set(1,1,1);g.add(stripe);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.6,9.2),
+    new THREE.MeshStandardMaterial({color:'#3a4a5e',roughness:.5,metalness:.35}));
+  cab.position.y=-4.6;g.add(cab);
+  const glass=new THREE.Mesh(new THREE.BoxGeometry(4.5,1.2,6.4),
+    new THREE.MeshStandardMaterial({color:'#9fd8ff',roughness:.08,metalness:.1,
+      transparent:true,opacity:.62,envMapIntensity:1.5}));
+  glass.position.y=-4.3;g.add(glass);
+  for(let i=0;i<2;i++){
+    const e=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.25,2.4,12),
+      new THREE.MeshStandardMaterial({color:'#2b3340',roughness:.4,metalness:.7}));
+    e.rotation.x=Math.PI/2;e.position.set(i?3.4:-3.4,-3.4,-9.4);g.add(e);
+    const fl=new THREE.Mesh(new THREE.SphereGeometry(1.0,10,8),
+      new THREE.MeshBasicMaterial({color:0x7fe3ff,transparent:true,opacity:.8,depthWrite:false}));
+    fl.position.set(i?3.4:-3.4,-3.4,-10.9);fl.scale.set(1,1,1.8);
+    fl.userData.noShadow=true;g.add(fl);
+  }
+  g.traverse(o=>{if(o.isMesh&&!o.userData.noShadow){o.castShadow=true}});
+  BUS=g;scene.add(g);
+}
+function startBus(){
+  busA=rnd(0,TAU);busT=0;
+  BUS.visible=true;
+  P.state='bus';
+}
+function busPos(t){
+  const d=lerp(-(ISLE+130),ISLE+130,t);
+  return {x:Math.cos(busA)*d-Math.sin(busA)*0, z:Math.sin(busA)*d+Math.cos(busA)*0, y:150};
+}
+function stepBus(dt){
+  busT+=dt/busLen;
+  const p=busPos(Math.min(busT,1));
+  BUS.position.set(p.x,p.y,p.z);
+  BUS.rotation.y=-busA+Math.PI/2;
+  if(P.state==='bus'){
+    P.x=p.x;P.z=p.z;P.y=p.y-7;
+    if(busT>=.97)leaveBus();
+    const a=TIME*.25;
+    cam.position.set(p.x+Math.cos(a)*22,p.y+7,p.z+Math.sin(a)*22);
+    cam.lookAt(p.x,p.y-4,p.z);
+  }
+  if(busT>1.25)BUS.visible=false;
+}
+function leaveBus(){
+  if(P.state!=='bus')return;
+  P.state='fall';P.vy=-6;P.yaw=busA+Math.PI/2;P.pitch=-.5;
+  if(P.mesh)P.mesh.visible=true;
+  tip(T('הטו למטה כדי לצלול מהר','Look down to dive'));
+  sfx('whoosh');
+}
+
+/* ---------------- עדכון השחקן ---------------- */
+function stepPlayer(dt){
+  const inp=readInput();
+  if(P.state==='bus'){
+    if(inp.jump||inp.fire)leaveBus();
+    return;
+  }
+  const g=groundAt(P.x,P.z,P.y+1.2);
+
+  if(P.state==='fall'||P.state==='chute'){
+    const alt=P.y-g;
+    if(P.state==='fall'&&alt<46){P.state='chute';P.chuteT=.4;sfx('chute');
+      if(P.mesh)P.mesh.userData.chute.visible=true}
+    const dive=clamp(-P.pitch,0,1);
+    if(P.state==='fall'){
+      P.vy=lerp(P.vy,-(20+dive*42),1-Math.pow(.2,dt));
+      const sp=16+dive*26;
+      moveEntity(P,Math.sin(P.yaw)*sp*dt,Math.cos(P.yaw)*sp*dt,.4);
+    }else{
+      P.vy=lerp(P.vy,-11,1-Math.pow(.04,dt));
+      const sp=inp.mag>.1?17:6;
+      const mx=Math.sin(P.yaw)*inp.fw+Math.cos(P.yaw)*inp.sd;
+      const mz=Math.cos(P.yaw)*inp.fw-Math.sin(P.yaw)*inp.sd;
+      moveEntity(P,mx*sp*dt,mz*sp*dt,.4);
+    }
+    P.y+=P.vy*dt;
+    if(P.y<=g){
+      P.y=g;P.vy=0;P.state='ground';
+      if(P.mesh)P.mesh.userData.chute.visible=false;
+      sfx('land');P.shake=.16;
+      tip(T('נחתת. תפתחו תיבות!','Landed. Open chests!'));
+    }
+    return;
+  }
+  if(P.state!=='ground')return;
+
+  /* הליכה */
+  const sprint=inp.sprint?1.5:1;
+  const sp=(inp.aim?3.2:6.6)*sprint;
+  const mx=Math.sin(P.yaw)*inp.fw+Math.cos(P.yaw)*inp.sd;
+  const mz=Math.cos(P.yaw)*inp.fw-Math.sin(P.yaw)*inp.sd;
+  const mag=Math.hypot(mx,mz);
+  if(mag>.001)moveEntity(P,mx/Math.max(1,mag)*sp*dt,mz/Math.max(1,mag)*sp*dt,.42);
+  P.walk=(P.walk||0)+mag*sp*dt;
+
+  /* קפיצה וכבידה */
+  if(inp.jump&&P.ground){P.vy=8.2;P.ground=false;sfx('jump')}
+  P.vy-=26*dt;P.y+=P.vy*dt;
+  const g2=groundAt(P.x,P.z,P.y+1.2);
+  if(P.y<=g2){P.y=g2;P.vy=0;P.ground=true}else P.ground=false;
+
+  /* איסוף */
+  pickupNear();
+  /* תיבות */
+  for(let i=0;i<chests.length;i++){const c=chests[i];
+    if(!c.open&&Math.abs(c.x-P.x)<2.3&&Math.abs(c.z-P.z)<2.3&&Math.abs(c.y-P.y)<3){openChest(c);break}}
+
+  /* ריפוי */
+  if(P.heal){
+    P.healT-=dt;
+    if(P.healT<=0){applyHeal(P.heal);P.heal=null}
+  }
+  /* ירי */
+  P.fireCool-=dt;P.reload=Math.max(0,P.reload-dt);
+  const w=P.guns[P.slot];
+  if(w&&P.reload===0&&w.ammo===0)startReload();
+  if(inp.fire&&w&&P.reload===0&&P.fireCool<=0&&w.ammo>0&&!P.heal){
+    shoot(w);
+    if(!w.g.auto)INPUT.fireOnce=false;
+  }
+  /* סערה */
+  if(outOfStorm(P.x,P.z)){
+    P.stormT=(P.stormT||0)+dt;
+    $('#inStorm').style.opacity=.8;
+    if(P.stormT>=1){P.stormT=0;hurtPlayer(storm.dps,T('הסערה','The storm'))}
+  }else{P.stormT=0;$('#inStorm').style.opacity=0}
+
+  /* הגוף של השחקן */
+  if(P.mesh){
+    P.mesh.position.set(P.x,P.y,P.z);
+    P.mesh.rotation.y=P.yaw;
+    animChar(P.mesh,P.walk||0,mag>.01);
+  }
+}
+function shoot(w){
+  P.fireCool=w.g.rate;w.ammo--;
+  cam.getWorldDirection(V);
+  const ox=cam.position.x,oy=cam.position.y,oz=cam.position.z;
+  const pel=w.g.pel||1;
+  const mz=muzzle();
+  for(let i=0;i<pel;i++){
+    const sx=V.x+rnd(-1,1)*w.g.spread,sy=V.y+rnd(-1,1)*w.g.spread,sz=V.z+rnd(-1,1)*w.g.spread;
+    const l=Math.hypot(sx,sy,sz);
+    const h=rayHit(ox,oy,oz,sx/l,sy/l,sz/l,w.g.range);
+    if(i===0||pel>1)tracer(mz.x,mz.y,mz.z,h.x,h.y,h.z);
+    if(h.bot)hurtBot(h.bot,w.dmg,true);
+    else if(i===0)spark(h.x,h.y,h.z,0xcfd6e0);
+  }
+  P.shake=Math.min(.3,P.shake+(w.g.pel?.14:.05));P.loud=2.6;
+  if(P.mesh){const f=P.mesh.userData.flash;f.material.opacity=1;
+    setTimeout(()=>{f.material.opacity=0},55)}
+  sfx(w.g.id==='shot'?'boom':'shot');
+  if(w.ammo===0)startReload();
+}
+function muzzle(){
+  if(!P.mesh)return {x:P.x,y:P.y+1.4,z:P.z};
+  P.mesh.userData.flash.getWorldPosition(V2);return {x:V2.x,y:V2.y,z:V2.z};
+}
+function startReload(){
+  const w=P.guns[P.slot];if(!w||w.ammo===w.g.mag)return;
+  P.reload=w.g.rl;sfx('reload');
+  setTimeout(()=>{if(P.guns[P.slot]===w)w.ammo=w.g.mag},w.g.rl*1000);
+}
+function pickupNear(){
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i];
+    if(Math.abs(d.x-P.x)>1.9||Math.abs(d.z-P.z)>1.9||Math.abs(d.y-P.y)>2.6)continue;
+    if(d.kind==='gun'){
+      let s=-1;
+      if(!P.guns[0])s=0;else if(!P.guns[1])s=1;
+      else if(d.gun.g.score*RAR[d.gun.rar].m>P.guns[P.slot].g.score*RAR[P.guns[P.slot].rar].m)s=P.slot;
+      if(s<0)continue;
+      P.guns[s]=d.gun;P.slot=s;
+      tip(RAR[d.gun.rar].n+' '+d.gun.g.n);
+    }else{
+      const cap=d.kind==='kit'?3:5;
+      if(P.packs[d.kind]>=cap)continue;
+      P.packs[d.kind]++;
+      tip(d.kind==='band'?T('תחבושת','Bandage'):d.kind==='kit'?T('ערכת עזרה','Med kit'):T('שיקוי מגן','Shield'));
+    }
+    scene.remove(d.mesh);drops.splice(i,1);sfx('pick');updHUD();
+  }
+}
+function useHeal(){
+  if(P.heal||P.state!=='ground')return;
+  let k=null;
+  if(P.shield<100&&P.packs.pot>0)k='pot';
+  else if(P.hp<100&&P.packs.kit>0)k='kit';
+  else if(P.hp<75&&P.packs.band>0)k='band';
+  else if(P.packs.pot>0&&P.shield<100)k='pot';
+  else if(P.packs.band>0&&P.hp<75)k='band';
+  if(!k){tip(T('אין מה להשתמש','Nothing to use'));return}
+  P.heal=k;P.healT=k==='band'?2.1:k==='kit'?4.2:3.0;sfx('heal');
+}
+function applyHeal(k){
+  if(k==='band'){P.hp=Math.min(75,P.hp+18);P.packs.band--}
+  else if(k==='kit'){P.hp=100;P.packs.kit--}
+  else{P.shield=Math.min(100,P.shield+50);P.packs.pot--}
+  updHUD();
+}
+
+/* ---------------- קלט ---------------- */
+const INPUT={fw:0,sd:0,jump:false,fireHeld:false,fireOnce:false,sprint:false,aim:false,
+             keys:Object.create(null),stick:{on:false,dx:0,dy:0},mag:0};
+function readInput(){
+  const K=INPUT.keys;
+  let fw=0,sd=0;
+  if(INPUT.stick.on){fw=-INPUT.stick.dy;sd=INPUT.stick.dx}
+  else{
+    if(K['KeyW']||K['ArrowUp'])fw+=1;
+    if(K['KeyS']||K['ArrowDown'])fw-=1;
+    if(K['KeyD']||K['ArrowRight'])sd+=1;
+    if(K['KeyA']||K['ArrowLeft'])sd-=1;
+  }
+  const mag=Math.hypot(fw,sd);
+  const w=P.guns[P.slot];
+  return {fw,sd,mag,
+    jump:INPUT.jump,
+    fire:(w&&w.g.auto)?INPUT.fireHeld:INPUT.fireOnce,
+    sprint:INPUT.sprint||(!!K['ShiftLeft']),
+    aim:INPUT.aim};
+}
+function look(dx,dy){
+  P.yaw-=dx;
+  P.pitch=clamp(P.pitch-dy,-1.25,.78);
+}
+function bindInput(){
+  addEventListener('keydown',e=>{
+    if(P.state==='menu')return;
+    INPUT.keys[e.code]=true;
+    if(e.code==='Space'){INPUT.jump=true;e.preventDefault()}
+    if(e.code==='KeyR')startReload();
+    if(e.code==='KeyQ'||e.code==='KeyF')useHeal();
+    if(e.code==='Digit1'){P.slot=0;updHUD()}
+    if(e.code==='Digit2'){P.slot=1;updHUD()}
+  });
+  addEventListener('keyup',e=>{INPUT.keys[e.code]=false;if(e.code==='Space')INPUT.jump=false});
+
+  const cv=$('#cv');
+  cv.addEventListener('click',()=>{
+    if(P.state==='menu'||COARSE)return;
+    if(document.pointerLockElement!==cv)cv.requestPointerLock();
+  });
+  addEventListener('mousemove',e=>{
+    if(document.pointerLockElement===cv)look(e.movementX*.0023,e.movementY*.0020);
+  });
+  addEventListener('mousedown',e=>{
+    if(document.pointerLockElement!==cv)return;
+    if(e.button===0){INPUT.fireHeld=true;INPUT.fireOnce=true}
+    if(e.button===2)INPUT.aim=true;
+  });
+  addEventListener('mouseup',e=>{
+    if(e.button===0){INPUT.fireHeld=false;INPUT.fireOnce=false}
+    if(e.button===2)INPUT.aim=false;
+  });
+  addEventListener('contextmenu',e=>{if(P.state!=='menu')e.preventDefault()});
+  addEventListener('wheel',()=>{if(P.state==='ground'){P.slot=P.slot?0:1;updHUD()}},{passive:true});
+
+  /* ---- מגע ---- */
+  if(!COARSE)return;
+  $('#touch').style.display='block';
+  const base=$('#sBase'),knob=$('#sKnob'),area=$('#stick');
+  let sid=null,ox=0,oy=0;
+  area.addEventListener('pointerdown',e=>{
+    sid=e.pointerId;ox=e.clientX;oy=e.clientY;
+    base.style.left=(ox-59)+'px';base.style.top=(oy-59)+'px';base.style.opacity=1;
+    knob.style.left=(ox-26)+'px';knob.style.top=(oy-26)+'px';knob.style.opacity=1;
+    INPUT.stick.on=true;area.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  area.addEventListener('pointermove',e=>{
+    if(e.pointerId!==sid)return;
+    let dx=e.clientX-ox,dy=e.clientY-oy;
+    const d=Math.hypot(dx,dy),max=52;
+    if(d>max){dx=dx/d*max;dy=dy/d*max}
+    knob.style.left=(ox+dx-26)+'px';knob.style.top=(oy+dy-26)+'px';
+    INPUT.stick.dx=dx/max;INPUT.stick.dy=dy/max;
+    INPUT.sprint=d>max*.86;
+    e.preventDefault();
+  });
+  const endStick=e=>{
+    if(e.pointerId!==sid)return;
+    sid=null;INPUT.stick.on=false;INPUT.stick.dx=INPUT.stick.dy=0;INPUT.sprint=false;
+    base.style.opacity=0;knob.style.opacity=0;
+  };
+  area.addEventListener('pointerup',endStick);area.addEventListener('pointercancel',endStick);
+
+  const la=$('#look');let lid=null,lx=0,ly=0;
+  la.addEventListener('pointerdown',e=>{
+    lid=e.pointerId;lx=e.clientX;ly=e.clientY;la.setPointerCapture(e.pointerId);e.preventDefault();
+    if(P.state==='bus')leaveBus();
+  });
+  la.addEventListener('pointermove',e=>{
+    if(e.pointerId!==lid)return;
+    look((e.clientX-lx)*.0055,(e.clientY-ly)*.0048);
+    lx=e.clientX;ly=e.clientY;e.preventDefault();
+  });
+  const endLook=e=>{if(e.pointerId===lid)lid=null};
+  la.addEventListener('pointerup',endLook);la.addEventListener('pointercancel',endLook);
+
+  const hold=(el,on,off)=>{
+    el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('on');on()});
+    const u=e=>{el.classList.remove('on');if(off)off()};
+    el.addEventListener('pointerup',u);el.addEventListener('pointercancel',u);
+    el.addEventListener('pointerleave',u);
+  };
+  hold($('#bFire'),()=>{INPUT.fireHeld=true;INPUT.fireOnce=true;if(P.state==='bus')leaveBus()},
+                   ()=>{INPUT.fireHeld=false;INPUT.fireOnce=false});
+  hold($('#bJump'),()=>{INPUT.jump=true;if(P.state==='bus')leaveBus()},()=>{INPUT.jump=false});
+  hold($('#bHeal'),()=>useHeal());
+}
+
+/* ---------------- ממשק ---------------- */
+let hudT=0;
+function updHUD(){
+  $('#hpF').style.width=P.hp+'%';$('#hpT').textContent=Math.ceil(P.hp);
+  $('#shF').style.width=P.shield+'%';$('#shT').textContent=Math.ceil(P.shield);
+  $('#aliveN').textContent=aliveCount;
+  $('#killN').textContent=P.kills+' '+T('הדחות','knocks');
+  const w=P.guns[P.slot];
+  $('#gname').textContent=gunLabel(w)+(w?' · '+RAR[w.rar].n:'');
+  $('#gname').style.color=w?RAR[w.rar].c:'#fff';
+  $('#gammo').innerHTML=P.reload>0?T('טוען…','Reloading…')
+    :w?w.ammo+'<small>/'+w.g.mag+'</small>':'—';
+  const sl=$('#slots');
+  let html='';
+  for(let i=0;i<2;i++){
+    const g=P.guns[i];
+    html+='<div class="slot'+(P.slot===i?' on':'')+'" data-s="'+i+'"><em>'+
+      (g?g.g.emo:'✊')+'</em><u>'+(i+1)+'</u></div>';
+  }
+  const tot=P.packs.band+P.packs.kit+P.packs.pot;
+  html+='<div class="slot" data-heal="1"><em>✚</em><u>'+tot+'</u></div>';
+  sl.innerHTML=html;
+  sl.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{P.slot=+el.dataset.s;updHUD()});
+  const hb=sl.querySelector('[data-heal]');if(hb)hb.onclick=useHeal;
+}
+function flashHit(){
+  const h=$('#hitm');h.style.opacity=1;
+  clearTimeout(h.__t);h.__t=setTimeout(()=>h.style.opacity=0,150);
+}
+function feed(txt,me){
+  const d=document.createElement('div');
+  d.className='fk'+(me?' me':'');d.textContent=txt;
+  const f=$('#feed');f.appendChild(d);
+  requestAnimationFrame(()=>d.classList.add('in'));
+  while(f.children.length>5)f.removeChild(f.firstChild);
+  setTimeout(()=>{d.classList.remove('in');setTimeout(()=>d.remove(),300)},4200);
+}
+let tipT=0;
+function tip(t){const e=$('#tip');e.textContent=t;e.style.opacity=1;tipT=1.9}
+function stepTip(dt){if(tipT>0&&(tipT-=dt)<=0)$('#tip').style.opacity=0}
+
+function updStormHUD(){
+  const s=Math.max(0,Math.ceil(storm.t));
+  const m=(s/60|0),ss=String(s%60).padStart(2,'0');
+  $('#stormT').textContent=m+':'+ss;
+  $('#storm').firstChild.textContent=storm.mode==='move'
+    ?T('הסערה מתקדמת · ','Storm closing · '):T('הסערה מתכווצת בעוד ','Storm shrinks in ');
+}
+
+/* ---------------- מפה קטנה ---------------- */
+let mapCtx=null;
+function drawMap(){
+  if(!mapCtx)mapCtx=$('#mapC').getContext('2d');
+  const g=mapCtx,S=112,C=S/2,k=C/(ISLE+34);
+  g.clearRect(0,0,S,S);
+  g.fillStyle='#17496e';g.fillRect(0,0,S,S);
+  g.fillStyle='#5d8a46';g.beginPath();g.arc(C,C,ISLE*k,0,TAU);g.fill();
+  g.fillStyle='#d9c08a';g.globalAlpha=.5;g.beginPath();g.arc(C,C,ISLE*k,0,TAU);g.fill();g.globalAlpha=1;
+  g.fillStyle='#5d8a46';g.beginPath();g.arc(C,C,(ISLE-16)*k,0,TAU);g.fill();
+  /* סערה */
+  g.strokeStyle='#c4a0ff';g.lineWidth=2;
+  g.beginPath();g.arc(C+storm.cx*k,C+storm.cz*k,Math.max(1,storm.r*k),0,TAU);g.stroke();
+  if(storm.mode==='move'){
+    g.strokeStyle='#ffffff';g.lineWidth=1;g.setLineDash([3,3]);
+    g.beginPath();g.arc(C+storm.tcx*k,C+storm.tcz*k,Math.max(1,storm.tr*k),0,TAU);g.stroke();
+    g.setLineDash([]);
+  }
+  /* תיבות קרובות */
+  g.fillStyle='#ffd23f';
+  for(let i=0;i<chests.length;i++){const c=chests[i];
+    if(c.open)continue;
+    if(Math.hypot(c.x-P.x,c.z-P.z)>95)continue;
+    g.fillRect(C+c.x*k-1,C+c.z*k-1,2,2);
+  }
+  /* יריבים קרובים */
+  g.fillStyle='#ff5a5a';
+  for(let i=0;i<bots.length;i++){const b=bots[i];
+    if(!b.alive)continue;
+    if(Math.hypot(b.x-P.x,b.z-P.z)>85)continue;
+    g.beginPath();g.arc(C+b.x*k,C+b.z*k,1.9,0,TAU);g.fill();
+  }
+  /* אני */
+  const px=C+P.x*k,pz=C+P.z*k,a=P.yaw;
+  g.fillStyle='#fff';g.beginPath();
+  g.moveTo(px+Math.sin(a)*5,pz+Math.cos(a)*5);
+  g.lineTo(px+Math.sin(a+2.5)*4,pz+Math.cos(a+2.5)*4);
+  g.lineTo(px+Math.sin(a-2.5)*4,pz+Math.cos(a-2.5)*4);
+  g.closePath();g.fill();
+}
+
+/* ---------------- צליל ---------------- */
+let AC=null;
+function sfx(k){
+  try{
+    if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume();
+    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    const S={shot:[520,.06,'square',.10],boom:[160,.16,'sawtooth',.14],kill:[880,.18,'triangle',.12],
+             pick:[760,.09,'sine',.09],chest:[620,.22,'triangle',.10],heal:[440,.3,'sine',.07],
+             reload:[240,.1,'square',.06],jump:[380,.08,'sine',.06],land:[120,.14,'sine',.10],
+             whoosh:[90,.5,'sawtooth',.06],chute:[300,.4,'sine',.06],win:[660,.6,'triangle',.14]}[k];
+    if(!S)return;
+    o.type=S[2];o.frequency.setValueAtTime(S[0],t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40,S[0]*(k==='kill'||k==='win'?2.2:.45)),t+S[1]);
+    g.gain.setValueAtTime(S[3],t);g.gain.exponentialRampToValueAtTime(.0008,t+S[1]);
+    o.start(t);o.stop(t+S[1]+.02);
+  }catch(e){}
+}
+
+/* ---------------- סקינים ---------------- */
+const SK_OWN='ag_isl_skins',SK_SEL='ag_isl_skin';
+function owned(){return store.get(SK_OWN,'scout,ranger').split(',')}
+function skinThumb(sk){
+  const c=document.createElement('canvas');c.width=c.height=52;
+  const g=c.getContext('2d');
+  g.fillStyle=sk.body;g.fillRect(18,22,16,20);              /* גו */
+  g.fillRect(14,42,6,8);g.fillRect(32,42,6,8);              /* רגליים */
+  g.fillStyle=sk.skin;g.beginPath();g.arc(26,15,8,0,TAU);g.fill();
+  g.fillStyle=sk.trim;g.beginPath();g.arc(26,13,8.6,Math.PI,TAU);g.fill();
+  g.fillRect(16,26,20,4);
+  g.fillStyle='#2a2e3a';g.fillRect(20,14,12,3);
+  return c;
+}
+function renderSkins(){
+  const own=owned(),sel=store.get(SK_SEL,'scout'),box=$('#skins');
+  box.innerHTML='';
+  SKINS.forEach(sk=>{
+    const has=own.indexOf(sk.id)>=0;
+    const d=document.createElement('div');
+    d.className='sk'+(sel===sk.id?' on':'')+(has?'':' lock');
+    d.appendChild(skinThumb(sk));
+    const b=document.createElement('b');b.textContent=sk.n;d.appendChild(b);
+    const u=document.createElement('u');
+    u.textContent=has?(sel===sk.id?T('נבחר','Picked'):T('בחר','Pick')):(sk.cost+' 🪙');
+    d.appendChild(u);
+    d.onclick=()=>{
+      if(has){store.set(SK_SEL,sk.id);renderSkins();return}
+      if(window.AG&&AG.spend&&AG.spend(sk.cost)){
+        store.set(SK_OWN,own.concat(sk.id).join(','));store.set(SK_SEL,sk.id);renderSkins();
+      }else tip(T('אין מספיק מטבעות','Not enough coins'));
+    };
+    box.appendChild(d);
+  });
+  PSKIN=SKINS.filter(s=>s.id===store.get(SK_SEL,'scout'))[0]||SKINS[0];
+}
+
+/* ---------------- מהלך המשחק ---------------- */
+let TIME=0,running=false,matchT=0,cleanT=2.5;
+function startMatch(){
+  /* ניקוי מהסיבוב הקודם */
+  drops.forEach(d=>scene.remove(d.mesh));drops.length=0;
+  chests.forEach(c=>{scene.remove(c.mesh);if(c.halo)scene.remove(c.halo)});chests.length=0;
+  bots.forEach(freeMesh);
+  if(P.mesh){scene.remove(P.mesh);P.mesh=null}
+
+  buildLoot();buildBots();buildStorm();
+  P.mesh=makeChar(PSKIN);scene.add(P.mesh);
+  P.mesh.userData.bodyMat.color.set(PSKIN.body);
+  resetPlayer();
+  matchT=0;
+  startBus();
+  $('#menu').classList.add('hide');$('#end').classList.add('hide');$('#how').classList.add('hide');
+  $('#hud').classList.remove('hide');
+  $('#feed').innerHTML='';
+  updHUD();
+  tip(T('לחצו קפיצה כדי לצנוח','Press jump to drop'));
+  running=true;
+}
+function finish(win,killer){
+  if(P.state==='dead')return;
+  P.state='dead';running=false;
+  const place=win?1:aliveCount;
+  const coins=Math.round(P.kills*20+Math.max(0,PLAYERS-place)*2+(win?400:0));
+  const dia=win?2:(place<=10?1:0);
+  if(window.AG&&AG.add&&coins>0)AG.add(coins,dia);
+  const bp=+store.get('ag_isl_best',999),bk=+store.get('ag_isl_kills',0);
+  const newBest=place<bp,newK=P.kills>bk;
+  if(newBest)store.set('ag_isl_best',place);
+  if(newK)store.set('ag_isl_kills',P.kills);
+  sfx(win?'win':'land');
+
+  $('#endT').textContent=win?T('ניצחון!','Victory!'):'#'+place;
+  $('#endT').style.color=win?'#ffd23f':'#fff';
+  $('#endSub').textContent=win?T('נשארת האחרון על האי','Last one on the island')
+    :T('מתוך ','out of ')+PLAYERS+(killer?' · '+T('הודחת על ידי ','knocked out by ')+killer:'');
+  const m=(matchT/60|0),s=String(Math.floor(matchT%60)).padStart(2,'0');
+  const rows=[
+    [T('מקום','Place'),'#'+place+(newBest?' ⭐':'')],
+    [T('הדחות','Knockouts'),P.kills+(newK?' ⭐':'')],
+    [T('נזק','Damage'),Math.round(P.dmg)],
+    [T('זמן','Time'),m+':'+s],
+    [T('פרס','Reward'),'+'+coins+' 🪙'+(dia?' +'+dia+' 💎':'')]
+  ];
+  $('#endTbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+  setTimeout(()=>{$('#hud').classList.add('hide');$('#end').classList.remove('hide');
+    if(document.pointerLockElement)document.exitPointerLock()},win?900:1100);
+}
+function toMenu(){
+  running=false;P.state='menu';
+  $('#end').classList.add('hide');$('#hud').classList.add('hide');
+  $('#menu').classList.remove('hide');
+  showBest();renderSkins();
+}
+function showBest(){
+  const bp=+store.get('ag_isl_best',999),bk=+store.get('ag_isl_kills',0);
+  $('#best').textContent=bp<999
+    ?T('הכי טוב: מקום #','Best: #')+bp+' · '+bk+T(' הדחות',' knockouts'):'';
+}
+
+/* ---------------- לולאה ---------------- */
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,clock.getDelta());
+  TIME+=dt;
+  if(WATER){WATER.position.x=P.x;WATER.position.z=P.z;
+    WATER.material.color.setHSL(.55,.55,.38+Math.sin(TIME*.6)*.015)}
+  if(SUN&&P.state!=='menu'){SUN.position.set(P.x+180,260,P.z+120);
+    SUN.target.position.set(P.x,0,P.z);SUN.target.updateMatrixWorld()}
+  if(running){
+    matchT+=dt;
+    if(BUS&&busT<=1.26)stepBus(dt);
+    stepPlayer(dt);
+    if(P.state!=='bus'){stepStorm(dt);stepBots(dt)}
+    if(P.state!=='bus')updateCam(dt);
+    hudT-=dt;if(hudT<=0){hudT=.12;updHUD();updStormHUD();drawMap()}
+    /* פריטים מרחפים */
+    for(let i=0;i<drops.length;i++){const d=drops[i];
+      d.t+=dt;d.mesh.position.y=d.y+Math.sin(d.t*2.4)*.13;d.mesh.rotation.y+=dt*1.6}
+    /* ניקיון: בסוף קרב נערמו 170 פריטים על הרצפה, וכל אחד הוא קריאת
+       ציור. מה שנשאר מחוץ לסערה ממילא לא ניתן לאיסוף. */
+    cleanT-=dt;
+    if(cleanT<=0){
+      cleanT=2.5;
+      for(let i=drops.length-1;i>=0;i--){
+        const d=drops[i];
+        if(Math.hypot(d.x-P.x,d.z-P.z)<40)continue;
+        if(Math.hypot(d.x-storm.cx,d.z-storm.cz)>storm.r+8||drops.length>80){
+          scene.remove(d.mesh);drops.splice(i,1);
+        }
+      }
+    }
+    for(let i=0;i<chests.length;i++){const c=chests[i];
+      if(!c.open)c.mesh.rotation.y+=dt*.35}
+  }else if(P.state==='menu'&&BUS){
+    /* תצוגת תפריט: מבט איטי על האי */
+    const a=TIME*.055;
+    cam.position.set(Math.cos(a)*330,165,Math.sin(a)*330);
+    cam.lookAt(0,10,0);
+  }
+  stepFx(dt);stepTip(dt);
+  REN.render(scene,cam);
+}
+
+/* ---------------- הפעלה ---------------- */
+function boot(){
+  const bar=$('#loadB');
+  const steps=[
+    ['טוען את האי…',()=>{initEngine()}],
+    ['בונה את הקרקע…',()=>{buildTerrain()}],
+    ['מציב בניינים…',()=>{buildProps()}],
+    ['מכין את הציוד…',()=>{buildFx();buildBus();BUS.visible=false}],
+    ['כמעט מוכן…',()=>{bindInput();renderSkins();showBest();fillHow()}]
+  ];
+  let i=0;
+  (function next(){
+    if(i>=steps.length){
+      $('#load').style.display='none';
+      P.state='menu';clock.start();frame();
+      return;
+    }
+    $('#load span').textContent=EN?['Loading the island…','Building terrain…','Placing buildings…',
+      'Preparing gear…','Almost ready…'][i]:steps[i][0];
+    bar.style.width=Math.round(i/steps.length*100)+'%';
+    steps[i][1]();i++;
+    setTimeout(next,16);
+  })();
+}
+function fillHow(){
+  const rows=COARSE?[
+    [T('תזוזה','Move'),T('ג׳ויסטיק שמאל','Left joystick')],
+    [T('ריצה','Sprint'),T('לדחוף את הג׳ויסטיק עד הסוף','Push the stick all the way')],
+    [T('מצלמה','Camera'),T('גרירה בצד ימין','Drag on the right side')],
+    [T('ירי','Shoot'),'🔫'],[T('קפיצה','Jump'),'⤒'],[T('ריפוי','Heal'),'✚'],
+    [T('החלפת נשק','Swap gun'),T('לחיצה על המשבצת','Tap the slot')]
+  ]:[
+    [T('תזוזה','Move'),'W A S D'],[T('ריצה','Sprint'),'Shift'],
+    [T('מצלמה','Camera'),T('עכבר (לחצו על המסך לנעילה)','Mouse (click to lock)')],
+    [T('ירי','Shoot'),T('לחצן שמאלי','Left click')],
+    [T('כוונת','Aim'),T('לחצן ימני','Right click')],
+    [T('קפיצה','Jump'),'Space'],[T('טעינה','Reload'),'R'],
+    [T('ריפוי','Heal'),'Q'],[T('החלפת נשק','Swap gun'),T('1 / 2 או גלגלת','1 / 2 or wheel')]
+  ];
+  rows.push([T('מטרה','Goal'),T('להישאר האחרון מתוך 100','Be the last of 100')]);
+  rows.push([T('הסערה','The storm'),T('מחוץ למעגל מאבדים חיים','Outside the circle you lose health')]);
+  $('#howT').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+}
+$('#play').onclick=()=>startMatch();
+$('#again').onclick=()=>startMatch();
+$('#toMenu').onclick=()=>toMenu();
+$('#howB').onclick=()=>{$('#menu').classList.add('hide');$('#how').classList.remove('hide')};
+$('#howX').onclick=()=>{$('#how').classList.add('hide');$('#menu').classList.remove('hide')};
+boot();
+
+</script>
+<script src="../hub.js"></script>
+</body>
+</html>
