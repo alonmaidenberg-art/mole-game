@@ -496,6 +496,120 @@ function mkInstancedG(list,geo,tex,rough,metal,pal,place){
   im.__r3s=1;scene.add(im);return im;
 }
 
+/* ---------------- גושי דשא סביב השחקן ----------------
+   לפזר דשא על כל האי זה מיליוני גבעולים. במקום זה יש טלאי אחד של
+   כמה מאות גושים שנוסע עם השחקן ומתפזר מחדש כשהוא מתרחק. העין רואה
+   דשא תלת-ממדי רק קרוב ממילא. */
+const TUFTS=COARSE?380:820,TUFT_R=32;
+let tuftMesh=null,tuftCX=1e9,tuftCZ=1e9,tuftMat=null;
+function grassTex(){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const g=c.getContext('2d'),r=(s=>()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff})(7);
+  g.clearRect(0,0,128,128);
+  for(let i=0;i<18;i++){
+    const x=8+r()*112,h=40+r()*80,w=3+r()*4,bend=(r()-.5)*26;
+    const sh=r();
+    g.fillStyle=sh<.33?'#39702c':sh<.7?'#54974a':'#7ab85c';
+    g.beginPath();g.moveTo(x-w,128);
+    g.quadraticCurveTo(x-w*.5+bend*.5,128-h*.6,x+bend,128-h);
+    g.quadraticCurveTo(x+w*.5+bend*.5,128-h*.6,x+w,128);
+    g.closePath();g.fill();
+  }
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
+}
+function crossQuad(w,h){
+  const g=new THREE.BufferGeometry();
+  const p=[],u=[],n=[],idx=[];
+  const quad=(ax,az)=>{
+    const b=p.length/3;
+    p.push(-ax*w/2,0,-az*w/2, ax*w/2,0,az*w/2, ax*w/2,h,az*w/2, -ax*w/2,h,-az*w/2);
+    u.push(0,0, 1,0, 1,1, 0,1);
+    for(let i=0;i<4;i++)n.push(0,1,0);
+    idx.push(b,b+1,b+2, b,b+2,b+3);
+  };
+  quad(1,0);quad(0,1);
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  g.setIndex(idx);
+  return g;
+}
+function buildGrass(){
+  tuftMat=new THREE.MeshStandardMaterial({map:grassTex(),transparent:false,alphaTest:.42,
+    side:THREE.DoubleSide,roughness:.95,metalness:0,envMapIntensity:.3});
+  /* רוח: הקודקודים העליונים נעים, התחתונים נעוצים בקרקע */
+  tuftMat.onBeforeCompile=sh=>{
+    sh.uniforms.uT={value:0};
+    sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n'+
+      'vec4 wp=instanceMatrix*vec4(transformed,1.0);\n'+
+      'float sw=sin(uT*1.9+wp.x*.42+wp.z*.37)*.085*max(0.,position.y);\n'+
+      'transformed.x+=sw;transformed.z+=sw*.6;');
+    /* DoubleSide הופך את הנורמל בצד האחורי, אז חצי מהגושים יצאו שחורים.
+       כאן הנורמל מקובע כלפי מעלה — דשא ממילא מואר מלמעלה. */
+    sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n\tnormal = vec3(0.0, 1.0, 0.0);');
+    tuftMat.userData.sh=sh;
+  };
+  tuftMesh=new THREE.InstancedMesh(crossQuad(.52,.46),tuftMat,TUFTS);
+  tuftMesh.castShadow=false;tuftMesh.receiveShadow=true;
+  tuftMesh.frustumCulled=false;tuftMesh.__r3s=1;
+  scene.add(tuftMesh);
+}
+function moveGrass(px,pz){
+  if(!tuftMesh)return;
+  if(Math.hypot(px-tuftCX,pz-tuftCZ)<10)return;
+  tuftCX=px;tuftCZ=pz;
+  let n=0;
+  for(let i=0;i<TUFTS;i++){
+    const a=Math.random()*TAU,rr=Math.sqrt(Math.random())*TUFT_R;
+    const x=px+Math.cos(a)*rr,z=pz+Math.sin(a)*rr,y=hAt(x,z);
+    const s=.75+Math.random()*.75;
+    if(y<1.6||Math.hypot(x,z)>ISLE-4){dummy.scale.set(0,0,0);dummy.position.set(x,-99,z);}
+    else{dummy.position.set(x,y-.03,z);dummy.scale.set(s,s*(.8+Math.random()*.6),s);n++}
+    dummy.rotation.set(0,Math.random()*TAU,0);
+    dummy.updateMatrix();tuftMesh.setMatrixAt(i,dummy.matrix);
+  }
+  tuftMesh.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------------- מים ----------------
+   מישור שטוח עם מפת נורמלים שזזה. זה מה שנותן את הנצנוץ והשבירה
+   של השמיים — בלי זה הים הוא מלבן כחול. */
+function waterNormal(){
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;
+  const g=c.getContext('2d'),im=g.createImageData(N,N),d=im.data;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const u=x/N*TAU,v=y/N*TAU;
+    /* סכום גלים; הנגזרת שלו היא הנורמל */
+    const dx=Math.cos(u*3)*.5+Math.cos(u*7+v*2)*.28+Math.cos(u*13-v*5)*.12;
+    const dz=Math.cos(v*4)*.5+Math.cos(v*9-u*3)*.26+Math.cos(v*15+u*6)*.1;
+    const i=(y*N+x)*4;
+    d[i]=128+dx*52;d[i+1]=128+dz*52;d[i+2]=235;d[i+3]=255;
+  }
+  g.putImageData(im,0,0);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(90,90);
+  return t;
+}
+function upgradeWater(){
+  if(!WATER)return;
+  const nm=waterNormal();
+  WATER.material.normalMap=nm;
+  WATER.material.normalScale=new THREE.Vector2(.55,.55);
+  WATER.material.roughness=.06;WATER.material.metalness=.32;
+  WATER.material.envMapIntensity=1.6;
+  WATER.material.color.set('#2a6f9e');
+  WATER.material.needsUpdate=true;
+  WATER.userData.nm=nm;
+}
+function stepWater(dt){
+  if(!WATER||!WATER.userData.nm)return;
+  const n=WATER.userData.nm;
+  n.offset.x=(n.offset.x+dt*.012)%1;
+  n.offset.y=(n.offset.y+dt*.008)%1;
+}
+
 /* ---------------- דמויות ----------------
    הדמות בנויה מקופסאות וגלילים. לא מודל אמיתי, אבל עם צללים, פרופורציות
    נכונות והליכה מונפשת זה קורא כמו בן אדם. */
@@ -509,71 +623,142 @@ const SKINS=[
 ];
 const BOTCOL=['#b5443f','#3f6fb5','#4a7a44','#6b4a9c','#b58a3f','#2f7d78','#a3406f','#56606e'];
 
+/* כתם רך לצל המגע: עיגול שדוהה לשוליים. עיגול חד נראה כמו חור
+   בדשא, לא כמו צל. */
+let _blobTex=null;
+function blobTex(){
+  if(_blobTex)return _blobTex;
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);
+  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.45,'rgba(255,255,255,.72)');
+  r.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=r;g.fillRect(0,0,64,64);
+  _blobTex=new THREE.CanvasTexture(c);return _blobTex;
+}
 function makeChar(sk){
   const g=new THREE.Group();
-  const body=new THREE.MeshStandardMaterial({color:sk.body,roughness:.68,metalness:.05,envMapIntensity:.6});
-  const trim=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.45,metalness:.2,envMapIntensity:.9});
-  const skin=new THREE.MeshStandardMaterial({color:sk.skin,roughness:.8,metalness:0});
-  const dark=new THREE.MeshStandardMaterial({color:'#242838',roughness:.7,metalness:.1});
-  const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
-    m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+  /* חומרים: בד מט לגוף, עור, גומי לנעליים, מתכת לנשק. הפרדה אמיתית
+     בין החומרים היא חצי מהריאליזם — בד שמבריק נראה כמו פלסטיק. */
+  const body=new THREE.MeshStandardMaterial({color:sk.body,roughness:.86,metalness:.02,envMapIntensity:.45});
+  const trim=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.52,metalness:.14,envMapIntensity:.8});
+  const skin=new THREE.MeshStandardMaterial({color:sk.skin,roughness:.72,metalness:0,envMapIntensity:.5});
+  const dark=new THREE.MeshStandardMaterial({color:'#2b3040',roughness:.82,metalness:.04});
+  const rubber=new THREE.MeshStandardMaterial({color:'#191c25',roughness:.95,metalness:0});
+  const put=(parent,geo,mat,x,y,z)=>{
+    const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);
+    m.castShadow=true;m.receiveShadow=true;parent.add(m);return m};
 
-  add(new THREE.CapsuleGeometry(.30,.52,3,8),body,0,1.18,0);          /* גו */
-  add(new THREE.BoxGeometry(.78,.17,.40),trim,0,1.33,0);              /* רתמה */
-  const head=add(new THREE.SphereGeometry(.235,14,12),skin,0,1.76,0);
-  add(new THREE.SphereGeometry(.245,14,10,0,TAU,0,1.25),trim,0,1.79,0); /* קסדה */
-  add(new THREE.BoxGeometry(.30,.10,.06),dark,0,1.74,.21);            /* מגן עיניים */
+  /* ---- פלג גוף עליון ---- */
+  const torso=new THREE.Group();torso.position.y=.97;g.add(torso);
+  const hips=put(torso,new THREE.CapsuleGeometry(.19,.13,4,10),dark,0,0,0);
+  hips.scale.set(1.14,1,.82);
+  const chest=put(torso,new THREE.CapsuleGeometry(.205,.30,4,12),body,0,.37,0);
+  chest.scale.set(1.22,1,.76);
+  const belly=put(torso,new THREE.CapsuleGeometry(.175,.14,4,10),body,0,.17,0);
+  belly.scale.set(1.12,1,.76);
+  /* רתמה וכיסים — שוברים את הצללית האחידה */
+  const vest=put(torso,new THREE.BoxGeometry(.44,.29,.27),trim,0,.36,.02);
+  vest.scale.set(1,1,1);
+  put(torso,new THREE.BoxGeometry(.08,.08,.05),dark,.155,.26,.155);
+  put(torso,new THREE.BoxGeometry(.08,.08,.05),dark,-.155,.26,.155);
+  const pack=put(torso,new THREE.BoxGeometry(.30,.35,.18),dark,0,.33,-.225);
+  pack.geometry.translate(0,0,0);
+  put(torso,new THREE.BoxGeometry(.32,.05,.055),trim,0,.30,-.31);
 
-  const armL=new THREE.Group(),armR=new THREE.Group();
-  const arm=(grp,sgn)=>{
-    const m=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.44,3,6),body);
-    m.position.y=-.30;m.castShadow=true;grp.add(m);
-    const h=new THREE.Mesh(new THREE.SphereGeometry(.115,8,7),skin);
-    h.position.y=-.58;h.castShadow=true;grp.add(h);
-    grp.position.set(sgn*.38,1.44,0);g.add(grp);
-  };
-  arm(armL,-1);arm(armR,1);
+  /* ---- ראש ---- */
+  const neck=put(torso,new THREE.CylinderGeometry(.075,.09,.10,8),skin,0,.555,0);
+  const head=new THREE.Group();head.position.y=.66;torso.add(head);
+  const skull=put(head,new THREE.SphereGeometry(.142,16,14),skin,0,.04,0);
+  skull.scale.set(1,1.12,1.06);
+  put(head,new THREE.BoxGeometry(.115,.07,.05),skin,0,-.03,.123);       /* סנטר ואף */
+  const helm=put(head,new THREE.SphereGeometry(.158,16,12,0,TAU,0,1.32),trim,0,.045,-.005);
+  helm.scale.set(1.02,1.0,1.08);
+  const visor=put(head,new THREE.BoxGeometry(.215,.05,.042),
+    new THREE.MeshStandardMaterial({color:'#11141c',roughness:.18,metalness:.5,envMapIntensity:1.4}),
+    0,.035,.114);
+  put(head,new THREE.BoxGeometry(.05,.07,.033),dark,.142,.01,.01);     /* אוזניות */
+  put(head,new THREE.BoxGeometry(.05,.07,.033),dark,-.142,.01,.01);
 
-  const legL=new THREE.Group(),legR=new THREE.Group();
-  const leg=(grp,sgn)=>{
-    const m=new THREE.Mesh(new THREE.CapsuleGeometry(.125,.50,3,6),dark);
-    m.position.y=-.34;m.castShadow=true;grp.add(m);
-    const f=new THREE.Mesh(new THREE.BoxGeometry(.21,.12,.34),trim);
-    f.position.set(0,-.66,.07);f.castShadow=true;grp.add(f);
-    grp.position.set(sgn*.17,.88,0);g.add(grp);
-  };
-  leg(legL,-1);leg(legR,1);
+  /* ---- זרוע דו-מפרקית ---- */
+  function makeArm(sgn){
+    const sh=new THREE.Group();sh.position.set(sgn*.235,.43,0);torso.add(sh);
+    put(sh,new THREE.SphereGeometry(.095,10,8),body,0,.015,0);           /* כתף */
+    const up=put(sh,new THREE.CapsuleGeometry(.066,.22,3,8),body,0,-.145,0);
+    const el=new THREE.Group();el.position.y=-.29;sh.add(el);
+    const lo=put(el,new THREE.CapsuleGeometry(.057,.21,3,8),skin,0,-.135,0);
+    const hand=put(el,new THREE.SphereGeometry(.064,8,7),dark,0,-.275,0);
+    hand.scale.set(1,1.15,.85);
+    return {sh,el,hand};
+  }
+  const AL=makeArm(-1),AR=makeArm(1);
+  const armL=AL.sh,armR=AR.sh;
 
-  /* נשק ביד ימין */
+  /* ---- רגל דו-מפרקית ---- */
+  function makeLeg(sgn){
+    const hip=new THREE.Group();hip.position.set(sgn*.105,-.07,0);torso.add(hip);
+    const th=put(hip,new THREE.CapsuleGeometry(.090,.30,3,8),dark,0,-.21,0);
+    const kn=new THREE.Group();kn.position.y=-.42;hip.add(kn);
+    const sh=put(kn,new THREE.CapsuleGeometry(.074,.30,3,8),dark,0,-.20,0);
+    const boot=put(kn,new THREE.BoxGeometry(.135,.10,.25),rubber,0,-.44,.04);
+    const toe=put(kn,new THREE.BoxGeometry(.125,.06,.07),trim,0,-.455,.145);
+    return {hip,kn};
+  }
+  const LL=makeLeg(-1),LR=makeLeg(1);
+  const legL=LL.hip,legR=LR.hip;
+
+  /* ---- נשק ביד ימין ---- */
   const gun=new THREE.Group();
-  const gm=new THREE.MeshStandardMaterial({color:'#31353f',roughness:.42,metalness:.65,envMapIntensity:1});
-  const gb=new THREE.Mesh(new THREE.BoxGeometry(.11,.13,.78),gm);gb.position.z=.26;gb.castShadow=true;
-  const gh=new THREE.Mesh(new THREE.BoxGeometry(.09,.26,.12),gm);gh.position.set(0,-.17,.02);gh.castShadow=true;
-  gun.add(gb,gh);gun.position.set(0,-.56,.26);armR.add(gun);
+  const gmet=new THREE.MeshStandardMaterial({color:'#2d313b',roughness:.34,metalness:.78,envMapIntensity:1.3});
+  const gpoly=new THREE.MeshStandardMaterial({color:'#1a1d25',roughness:.62,metalness:.12});
+  const rec=put(gun,new THREE.BoxGeometry(.075,.115,.40),gmet,0,0,.10);
+  const bar=put(gun,new THREE.CylinderGeometry(.021,.021,.34,8),gmet,0,.022,.40);
+  bar.rotation.x=Math.PI/2;
+  put(gun,new THREE.BoxGeometry(.055,.17,.085),gpoly,0,-.12,-.01);       /* ידית */
+  put(gun,new THREE.BoxGeometry(.062,.085,.20),gpoly,0,-.045,-.19);      /* קת */
+  put(gun,new THREE.BoxGeometry(.028,.035,.05),gmet,0,.085,.20);         /* כוונת */
+  const mag=put(gun,new THREE.BoxGeometry(.05,.14,.07),gpoly,0,-.11,.12);
+  mag.rotation.x=.16;
+  /* הזרוע מסובבת בסך הכול כ-1.54 רדיאן קדימה, אז הקנה היה מצביע
+     ישר לשמיים. הקיזוז כאן מחזיר אותו לכיוון המבט. */
+  gun.position.set(0,-.305,.10);gun.rotation.x=1.50;gun.scale.setScalar(.84);AR.el.add(gun);
 
-  /* הבזק קנה */
-  const flash=new THREE.Mesh(new THREE.SphereGeometry(.17,8,6),
-    new THREE.MeshBasicMaterial({color:0xffe08a,transparent:true,opacity:0,depthWrite:false}));
-  flash.position.z=.70;flash.userData.noShadow=true;gun.add(flash);
+  const flash=new THREE.Mesh(new THREE.ConeGeometry(.10,.26,7),
+    new THREE.MeshBasicMaterial({color:0xffdf9a,transparent:true,opacity:0,depthWrite:false}));
+  flash.rotation.x=Math.PI/2;flash.position.z=.60;
+  flash.userData.noShadow=true;gun.add(flash);
 
-  /* מצנח — מוסתר עד שפותחים */
+  /* ---- מצנח ---- */
   const chute=new THREE.Group();
-  const cm=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.85,metalness:0,
-    side:THREE.DoubleSide,envMapIntensity:.7});
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(1.5,16,10,0,TAU,0,Math.PI/2.1),cm);
-  dome.position.y=2.9;dome.castShadow=true;chute.add(dome);
-  const lm=new THREE.LineBasicMaterial({color:0xdedede});
-  for(let i=0;i<6;i++){
-    const a=i/6*TAU,pts=[new THREE.Vector3(Math.cos(a)*1.4,2.85,Math.sin(a)*1.4),
-                         new THREE.Vector3(0,1.5,0)];
-    chute.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm));
+  const cm=new THREE.MeshStandardMaterial({color:sk.trim,roughness:.92,metalness:0,
+    side:THREE.DoubleSide,envMapIntensity:.6});
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(1.55,20,12,0,TAU,0,Math.PI/2.15),cm);
+  dome.position.y=3.0;dome.castShadow=true;chute.add(dome);
+  const rib=new THREE.MeshStandardMaterial({color:'#f2f4f8',roughness:.9});
+  for(let i=0;i<8;i++){
+    const a=i/8*TAU;
+    const seam=new THREE.Mesh(new THREE.BoxGeometry(.045,.045,1.6),rib);
+    seam.position.set(Math.cos(a)*.78,3.42,Math.sin(a)*.78);
+    seam.lookAt(0,3.0,0);chute.add(seam);
+    const pts=[new THREE.Vector3(Math.cos(a)*1.5,2.96,Math.sin(a)*1.5),
+               new THREE.Vector3(0,1.46,0)];
+    chute.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({color:0xe8ecf2})));
   }
   chute.visible=false;g.add(chute);
 
-  g.userData={armL,armR,legL,legR,gun,flash,chute,head,ph:0,bodyMat:body,trimMat:trim};
+  /* ---- צל מגע: כתם כהה מתחת לרגליים.
+     זה מה שגורם לדמות "לשבת" על הקרקע במקום לרחף, גם כשצל השמש
+     נופל הצידה או כשהדמות עומדת בצל. ---- */
+  const blob=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.05),
+    new THREE.MeshBasicMaterial({map:blobTex(),color:0x000000,transparent:true,
+      opacity:.30,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;blob.position.y=.03;blob.userData.noShadow=true;
+  blob.renderOrder=1;g.add(blob);
+
+  g.userData={armL,armR,legL,legR,elL:AL.el,elR:AR.el,knL:LL.kn,knR:LR.kn,
+    torso,head,gun,flash,chute,blob,ph:0,bodyMat:body,trimMat:trim,lean:0,recoil:0};
   return g;
 }
-
 /* ---------------- שחקן ---------------- */
 const P={x:0,z:0,y:0,vy:0,yaw:0,pitch:-.12,hp:100,shield:0,ground:true,
   state:'menu',slot:0,kills:0,dmg:0,heal:null,healT:0,sprint:0,
@@ -655,11 +840,11 @@ function moveEntity(e,dx,dz,rad){
    אין מחסן תחמושת שנגמר: יש מחסנית וטעינה מחדש. ילד שנתקע בלי כדורים
    באמצע משחק של עשר דקות פשוט סוגר את הדף. */
 const GUNS=[
-  {id:'pistol',n:T('אקדח','Pistol'),      emo:'🔫',dmg:26, rate:.34,range:72, spread:.013,mag:12,rl:1.15,auto:false,score:1},
-  {id:'smg',   n:T('תת-מקלע','SMG'),      emo:'💨',dmg:15, rate:.085,range:50,spread:.034,mag:30,rl:1.55,auto:true, score:2},
-  {id:'shot',  n:T('רובה ציד','Shotgun'), emo:'💥',dmg:12, rate:.82,range:28, spread:.070,mag:6, rl:2.0, auto:false,score:3,pel:8},
-  {id:'rifle', n:T('רובה סער','Rifle'),   emo:'🎯',dmg:33, rate:.40,range:150,spread:.007,mag:20,rl:1.85,auto:true, score:4},
-  {id:'snipe', n:T('צלפת','Sniper'),      emo:'🔭',dmg:92, rate:1.5, range:320,spread:.001,mag:5, rl:2.5, auto:false,score:5}
+  {id:'pistol',n:T('אקדח','Pistol'),      emo:'🔫',dmg:26, rate:.34,range:72, spread:.013,mag:12,rl:1.15,auto:false,score:1,rec:.013},
+  {id:'smg',   n:T('תת-מקלע','SMG'),      emo:'💨',dmg:15, rate:.085,range:50,spread:.034,mag:30,rl:1.55,auto:true, score:2,rec:.007},
+  {id:'shot',  n:T('רובה ציד','Shotgun'), emo:'💥',dmg:12, rate:.82,range:28, spread:.070,mag:6, rl:2.0, auto:false,score:3,pel:8,rec:.040},
+  {id:'rifle', n:T('רובה סער','Rifle'),   emo:'🎯',dmg:33, rate:.40,range:150,spread:.007,mag:20,rl:1.85,auto:true, score:4,rec:.016},
+  {id:'snipe', n:T('צלפת','Sniper'),      emo:'🔭',dmg:92, rate:1.5, range:320,spread:.001,mag:5, rl:2.5, auto:false,score:5,rec:.055}
 ];
 const RAR=[{n:T('רגיל','Common'),c:'#b9c0cb',m:1},{n:T('נדיר','Rare'),c:'#5bd96a',m:1.12},
            {n:T('אפי','Epic'),c:'#51a8ff',m:1.26},{n:T('אגדי','Legendary'),c:'#c179ff',m:1.42},
@@ -680,6 +865,19 @@ function gunLabel(w){return w?w.g.emo+' '+w.g.n:T('אגרופים','Fists')}
 
 /* ---------------- שלל ---------------- */
 const chests=[],drops=[];
+/* קרן האור מעל תיבה: דוהה כלפי מעלה, אחרת זה נראה כמו עמוד זכוכית */
+let _halo=null;
+function haloMat(){
+  if(_halo)return _halo;
+  const c=document.createElement('canvas');c.width=4;c.height=64;
+  const g=c.getContext('2d'),gr=g.createLinearGradient(0,64,0,0);
+  gr.addColorStop(0,'rgba(255,210,63,.42)');gr.addColorStop(.45,'rgba(255,210,63,.13)');
+  gr.addColorStop(1,'rgba(255,210,63,0)');
+  g.fillStyle=gr;g.fillRect(0,0,4,64);
+  _halo=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,
+    side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+  return _halo;
+}
 let chestG,chestM,chestGlow;
 function buildLoot(){
   chestG=new THREE.BoxGeometry(1.15,.8,.8);
@@ -703,10 +901,10 @@ function addChest(x,z){
   const m=new THREE.Mesh(chestG,chestM);
   m.position.set(x,y+.42,z);m.rotation.y=rnd(0,TAU);
   m.castShadow=true;m.receiveShadow=true;scene.add(m);
-  const halo=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,7,10,1,true),
-    new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.14,
-      side:THREE.DoubleSide,depthWrite:false}));
-  halo.position.set(x,y+3.5,z);halo.userData.noShadow=true;scene.add(halo);
+  const halo=new THREE.Mesh(new THREE.CylinderGeometry(.70,.46,6.5,12,1,true),
+    haloMat());
+  halo.position.set(x,y+3.25,z);halo.userData.noShadow=true;halo.renderOrder=3;
+  scene.add(halo);
   chests.push({x,z,y,open:false,mesh:m,halo});
 }
 const DROPG={}, DROPM={};
@@ -876,9 +1074,10 @@ function buildFx(){
     const l=new THREE.Line(g,lm.clone());l.visible=false;l.frustumCulled=false;
     l.userData.noShadow=true;scene.add(l);tracers.push({l,t:0});
   }
-  const sm=new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:1,depthWrite:false});
-  for(let i=0;i<14;i++){
-    const m=new THREE.Mesh(new THREE.SphereGeometry(.17,7,5),sm.clone());
+  const sm=new THREE.MeshBasicMaterial({map:blobTex(),color:0xffd9a0,transparent:true,
+    opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+  for(let i=0;i<16;i++){
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.55,.55),sm.clone());
     m.visible=false;m.userData.noShadow=true;scene.add(m);sparks.push({m,t:0});
   }
 }
@@ -900,7 +1099,9 @@ function stepFx(dt){
   for(let i=0;i<tracers.length;i++){const t=tracers[i];
     if(t.t>0&&(t.t-=dt)<=0)t.l.visible=false}
   for(let i=0;i<sparks.length;i++){const s=sparks[i];
-    if(s.t>0){s.t-=dt;s.m.scale.setScalar(1+(.22-s.t)*7);s.m.material.opacity=Math.max(0,s.t/.22);
+    if(s.t>0){s.t-=dt;s.m.scale.setScalar(1+(.22-s.t)*8);
+      s.m.material.opacity=Math.max(0,s.t/.22);
+      s.m.quaternion.copy(cam.quaternion);        /* תמיד פונה למצלמה */
       if(s.t<=0)s.m.visible=false}}
 }
 
@@ -915,7 +1116,10 @@ function hurtBot(b,dmg,byPlayer){
     /* בלם אחד לכל ההדחות שלא שלי. בלי זה 60 בוטים נלחמים בו-זמנית
        ליד השחקן והמשחק נגמר בדקה. הדחה שלי אף פעם לא נבלמת. */
     if(!byPlayer&&aliveCount<=wantAlive(matchT)+1){b.hp=1;b.shield=0;return}
-    b.alive=false;freeMesh(b);aliveCount--;
+    b.alive=false;aliveCount--;
+    /* מי שיש לו גוף על המסך נופל ארצה לפני שהוא נעלם. דמות שמתאדה
+       באוויר היא הדבר שהכי שובר את התחושה שמדובר במישהו. */
+    if(b.mesh){b.dieT=1.3;b.dieSide=Math.random()<.5?-1:1}else freeMesh(b);
     if(byPlayer){P.kills++;feed(T('הדחת את ','You knocked out ')+b.name,true);sfx('kill')}
     else feed(b.name+T(' הודח','  eliminated'),false);
     dropLoot(b);
@@ -930,7 +1134,7 @@ function hurtPlayer(dmg,src){
   if(P.state==='dead')return;
   let d=dmg;
   if(P.shield>0){const a=Math.min(P.shield,d);P.shield-=a;d-=a}
-  P.hp-=d;P.shake=Math.min(.42,P.shake+dmg*.011);
+  P.hp-=d;P.shake=Math.min(.42,P.shake+dmg*.011);sfx('hurt');
   P.heal=null;                                   /* פגיעה מבטלת ריפוי */
   const h=$('#hurt');h.style.opacity=Math.min(.95,dmg/38);
   setTimeout(()=>h.style.opacity=0,130);
@@ -945,8 +1149,23 @@ function stepBots(dt){
   engaged=0;
   P.loud=Math.max(0,(P.loud||0)-dt);
   FAR_T-=dt;const doFar=FAR_T<=0;if(doFar)FAR_T=.34;
+  shotClock-=dt;if(shotClock<=0){shotClock=1;shotBudget=10}
   for(let i=0;i<bots.length;i++){
-    const b=bots[i];if(!b.alive)continue;
+    const b=bots[i];
+    if(!b.alive){
+      if(b.dieT>0){
+        b.dieT-=dt;
+        const m=b.mesh;
+        if(m){
+          const p=1-Math.max(0,b.dieT)/1.3,e=p*p*(3-2*p);
+          m.position.set(b.x,b.y,b.z);
+          m.rotation.set(-e*1.46,b.yaw,e*.22*b.dieSide);
+          if(m.userData.blob)m.userData.blob.material.opacity=.32*(1-p*.6);
+        }
+        if(b.dieT<=0)freeMesh(b);
+      }
+      continue;
+    }
     const dp=Math.hypot(b.x-px,b.z-pz);
     if(dp<140)nearBot(b,dt,dp,playerUp);
     else{freeMesh(b);if(doFar)farBot(b,.34)}
@@ -954,6 +1173,9 @@ function stepBots(dt){
   if(doFar)farFights(.34);
 }
 let FAR_T=0;
+/* עד עשר יריות של בוטים בשנייה. בלי זה קרב של עשרים בוטים פותח
+   מאות צמתי אודיו בשנייה והדפדפן נחנק. */
+let shotBudget=10,shotClock=0;
 
 function nearBot(b,dt,dp,playerUp){
   b.think-=dt;
@@ -1037,6 +1259,8 @@ function nearBot(b,dt,dp,playerUp){
     if(b.tgt.p)b.fire*=1.6;                       /* קצב איטי יותר מולי */
     if(d<b.gun.g.range&&clearPath(b.x,b.y+1.1,b.z,tx,ty,tz)){
       tracer(b.x,b.y+1.3,b.z,tx,ty,tz,0xffb86b);
+      const dp2=Math.hypot(b.x-P.x,b.z-P.z);
+      if(dp2<78&&shotBudget>0){shotBudget--;sfx('shot',b.gun.g.id,clamp(1-dp2/78,0,1)*.45)}
       let acc=clamp(b.skill*(1-d/(b.gun.g.range*1.25)),.05,.8);
       if(b.tgt.p)acc*=.46;                        /* השחקן לא יריב בין שווים */
       if(Math.random()<acc){
@@ -1053,7 +1277,8 @@ function nearBot(b,dt,dp,playerUp){
   const m=botMesh(b);
   if(m){
     m.position.set(b.x,b.y,b.z);m.rotation.y=b.yaw;
-    animChar(m,b.ph,dd>1.2);
+    animChar(m,b.ph,dd>1.2,dt,{armed:!!b.gun});
+    setBlob(m,b.y,hAt(b.x,b.z));
     paintChar(m,b.col);
   }
 }
@@ -1109,13 +1334,74 @@ function farFights(dt){
     hurtBot(a,999,false);budget--;
   }
 }
-function animChar(m,ph,moving){
-  const u=m.userData;
-  const s=moving?Math.sin(ph*2.1)*.72:Math.sin(TIME*1.6)*.05;
-  u.legL.rotation.x=s;u.legR.rotation.x=-s;
-  u.armL.rotation.x=-s*.55;
-  u.armR.rotation.x=-.25;u.armR.rotation.y=0;
-  if(moving)m.position.y+=Math.abs(Math.sin(ph*2.1))*.055;
+/* אנימציה לשלד הדו-מפרקי.
+   הסוד הוא לא מספר המפרקים אלא שהברך נכפפת רק בחצי האחורי של הצעד,
+   שהגוף נוטה קדימה לפי המהירות, ושהידיים אוחזות בנשק בשתיהן. */
+function animChar(m,ph,moving,dt,o){
+  const u=m.userData;o=o||{};
+  const k=1-Math.pow(.004,dt||.016);
+  u.mv=lerp(u.mv||0,moving?1:0,k);
+  u.aimB=lerp(u.aimB||0,o.armed?1:0,k);
+  const mv=u.mv,aim=u.aimB;
+  const s=Math.sin(ph*2.0),s2=Math.sin(ph*2.0+Math.PI);
+
+  /* רגליים */
+  u.legL.rotation.x=s*.78*mv;
+  u.legR.rotation.x=s2*.78*mv;
+  u.knL.rotation.x=-(.14+1.05*Math.max(0,-s))*mv;
+  u.knR.rotation.x=-(.14+1.05*Math.max(0,-s2))*mv;
+
+  /* פלג גוף: נטייה קדימה בריצה, גלגול קל, נשימה בעמידה */
+  const br=Math.sin(TIME*1.7)*.012*(1-mv);
+  u.torso.rotation.x=.16*mv-u.recoil*.12;
+  u.torso.rotation.z=s*.045*mv;
+  u.torso.position.y=.97+Math.abs(s)*.045*mv+br;
+
+  /* ידיים: בלי נשק מתנופפות, עם נשק שתיהן אוחזות */
+  const free=1-aim;
+  u.armR.rotation.x=lerp(s2*.62*mv,-1.28-u.recoil*.55,aim);
+  u.armR.rotation.z=lerp(0,-.16,aim);
+  u.elR.rotation.x=lerp(-.22-Math.max(0,s2)*.5*mv,-.42,aim);
+  u.armL.rotation.x=lerp(s*.62*mv,-1.10,aim);
+  u.armL.rotation.z=lerp(0,.62,aim);
+  u.elL.rotation.x=lerp(-.22-Math.max(0,s)*.5*mv,-1.02,aim);
+  u.armL.rotation.y=lerp(0,-.30,aim);
+
+  /* ראש: מביט לאן שמכוונים */
+  u.head.rotation.x=lerp(u.head.rotation.x,clamp(o.pitch||0,-.6,.5)*.65,k);
+
+  if(u.gun)u.gun.visible=!!o.armed;
+  if(u.recoil>0)u.recoil=Math.max(0,u.recoil-(dt||.016)*7);
+}
+/* תנוחת צניחה: רגליים אסופות, ידיים פרושות או אוחזות בחבלים */
+function animAir(m,chute,dt){
+  const u=m.userData,k=1-Math.pow(.01,dt||.016);
+  u.mv=lerp(u.mv||0,0,k);u.aimB=lerp(u.aimB||0,0,k);
+  if(chute){
+    u.armL.rotation.set(-2.2,0,.55);u.armR.rotation.set(-2.2,0,-.55);
+    u.elL.rotation.x=-.3;u.elR.rotation.x=-.3;
+    u.legL.rotation.x=.22;u.legR.rotation.x=.22;
+    u.knL.rotation.x=-.5;u.knR.rotation.x=-.5;
+    u.torso.rotation.set(.08,0,0);
+  }else{
+    const w=Math.sin(TIME*6)*.09;
+    u.armL.rotation.set(-1.5+w,0,1.15);u.armR.rotation.set(-1.5-w,0,-1.15);
+    u.elL.rotation.x=-.55;u.elR.rotation.x=-.55;
+    u.legL.rotation.x=.55+w;u.legR.rotation.x=.42-w;
+    u.knL.rotation.x=-.85;u.knR.rotation.x=-.75;
+    u.torso.rotation.set(.62,0,Math.sin(TIME*2.2)*.07);
+  }
+  u.torso.position.y=.97;
+}
+/* צל מגע: גדל ומתבהר ככל שמתרחקים מהקרקע */
+function setBlob(m,y,gy){
+  const b=m.userData.blob;if(!b)return;
+  const h=clamp(y-gy,0,14);
+  b.position.y=gy-y+.04;
+  const t=1-h/14;
+  b.scale.setScalar(.8+h*.10);
+  b.material.opacity=.32*t*t;
+  b.visible=t>.02;
 }
 
 /* ---------------- ספינת השמיים ----------------
@@ -1212,6 +1498,10 @@ function stepPlayer(dt){
       sfx('land');P.shake=.16;
       tip(T('נחתת. תפתחו תיבות!','Landed. Open chests!'));
     }
+    if(P.mesh){
+      P.mesh.position.set(P.x,P.y,P.z);P.mesh.rotation.set(0,P.yaw,0);
+      animAir(P.mesh,P.state==='chute',dt);setBlob(P.mesh,P.y,hAt(P.x,P.z));
+    }
     return;
   }
   if(P.state!=='ground')return;
@@ -1224,6 +1514,7 @@ function stepPlayer(dt){
   const mag=Math.hypot(mx,mz);
   if(mag>.001)moveEntity(P,mx/Math.max(1,mag)*sp*dt,mz/Math.max(1,mag)*sp*dt,.42);
   P.walk=(P.walk||0)+mag*sp*dt;
+  if(P.ground&&mag>.05&&P.walk-(P.lastStep||0)>1.55){P.lastStep=P.walk;sfx('step')}
 
   /* קפיצה וכבידה */
   if(inp.jump&&P.ground){P.vy=8.2;P.ground=false;sfx('jump')}
@@ -1261,7 +1552,8 @@ function stepPlayer(dt){
   if(P.mesh){
     P.mesh.position.set(P.x,P.y,P.z);
     P.mesh.rotation.y=P.yaw;
-    animChar(P.mesh,P.walk||0,mag>.01);
+    animChar(P.mesh,P.walk||0,mag>.01,dt,{armed:!!P.guns[P.slot],pitch:-P.pitch});
+    setBlob(P.mesh,P.y,hAt(P.x,P.z));
   }
 }
 function shoot(w){
@@ -1276,12 +1568,14 @@ function shoot(w){
     const h=rayHit(ox,oy,oz,sx/l,sy/l,sz/l,w.g.range);
     if(i===0||pel>1)tracer(mz.x,mz.y,mz.z,h.x,h.y,h.z);
     if(h.bot)hurtBot(h.bot,w.dmg,true);
-    else if(i===0)spark(h.x,h.y,h.z,0xcfd6e0);
+    else if(i===0){spark(h.x,h.y,h.z,0xcfd6e0);sfx('impact',false)}
   }
   P.shake=Math.min(.3,P.shake+(w.g.pel?.14:.05));P.loud=2.6;
+  P.pitch=Math.min(.78,P.pitch+(w.g.rec||.012));      /* הקנה מטפס */
   if(P.mesh){const f=P.mesh.userData.flash;f.material.opacity=1;
+    P.mesh.userData.recoil=1;
     setTimeout(()=>{f.material.opacity=0},55)}
-  sfx(w.g.id==='shot'?'boom':'shot');
+  sfx('shot',w.g.id);
   if(w.ammo===0)startReload();
 }
 function muzzle(){
@@ -1531,24 +1825,129 @@ function drawMap(){
   g.closePath();g.fill();
 }
 
-/* ---------------- צליל ---------------- */
-let AC=null;
-function sfx(k){
+/* ---------------- צליל ----------------
+   ירייה אמיתית היא לא תו. היא פיצוץ רחב-ספקטרום: "קראק" חד של
+   גלי הלם, "באדם" נמוך של הפליטה, והד שנמשך. גל סינוס אחד לא
+   יכול להישמע ככה, אבל רעש לבן שעובר דרך מסננים — כן. */
+let AC=null,NOISE=null,MASTER=null;
+function audio(){
+  if(AC)return AC;
   try{
-    if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
-    if(AC.state==='suspended')AC.resume();
-    const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
-    o.connect(g);g.connect(AC.destination);
-    const S={shot:[520,.06,'square',.10],boom:[160,.16,'sawtooth',.14],kill:[880,.18,'triangle',.12],
-             pick:[760,.09,'sine',.09],chest:[620,.22,'triangle',.10],heal:[440,.3,'sine',.07],
-             reload:[240,.1,'square',.06],jump:[380,.08,'sine',.06],land:[120,.14,'sine',.10],
-             whoosh:[90,.5,'sawtooth',.06],chute:[300,.4,'sine',.06],win:[660,.6,'triangle',.14]}[k];
-    if(!S)return;
-    o.type=S[2];o.frequency.setValueAtTime(S[0],t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(40,S[0]*(k==='kill'||k==='win'?2.2:.45)),t+S[1]);
-    g.gain.setValueAtTime(S[3],t);g.gain.exponentialRampToValueAtTime(.0008,t+S[1]);
-    o.start(t);o.stop(t+S[1]+.02);
-  }catch(e){}
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    MASTER=AC.createGain();MASTER.gain.value=.55;MASTER.connect(AC.destination);
+    const n=AC.sampleRate*1.2|0;
+    NOISE=AC.createBuffer(1,n,AC.sampleRate);
+    const d=NOISE.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  }catch(e){AC=null}
+  return AC;
+}
+function noiseSrc(dur,rate){
+  const s=AC.createBufferSource();s.buffer=NOISE;s.loop=true;
+  s.playbackRate.value=rate||1;return s;
+}
+function env(node,t,peak,atk,dec){
+  const g=AC.createGain();
+  g.gain.setValueAtTime(.0001,t);
+  g.gain.exponentialRampToValueAtTime(peak,t+atk);
+  g.gain.exponentialRampToValueAtTime(.0001,t+atk+dec);
+  node.connect(g);return g;
+}
+/* ירייה: שלוש שכבות שמתנגנות יחד */
+function gunShot(kind,vol){
+  if(!audio())return;
+  const t=AC.currentTime;
+  let S={
+    pistol:{body:1100,crack:3400,lvl:.42,dec:.16,tail:.20},
+    smg:   {body: 950,crack:3800,lvl:.30,dec:.10,tail:.12},
+    shot:  {body: 420,crack:1900,lvl:.60,dec:.34,tail:.42},
+    rifle: {body: 780,crack:3100,lvl:.50,dec:.22,tail:.30},
+    snipe: {body: 300,crack:2200,lvl:.72,dec:.46,tail:.62}
+  }[kind]||{body:1000,crack:3200,lvl:.42,dec:.18,tail:.24};
+  if(vol!==undefined)S={body:S.body,crack:S.crack,lvl:S.lvl*vol,dec:S.dec,tail:S.tail};
+
+  /* 1. גוף הירייה: רעש דרך מסנן שנסגר מהר */
+  const n1=noiseSrc(),f1=AC.createBiquadFilter();
+  f1.type='lowpass';f1.Q.value=1.1;
+  f1.frequency.setValueAtTime(S.body*2.6,t);
+  f1.frequency.exponentialRampToValueAtTime(S.body*.42,t+S.dec);
+  n1.connect(f1);
+  env(f1,t,S.lvl,.002,S.dec).connect(MASTER);
+
+  /* 2. הקראק: פרץ גבוה וקצר מאוד */
+  const n2=noiseSrc(),f2=AC.createBiquadFilter();
+  f2.type='highpass';f2.frequency.value=S.crack;
+  n2.connect(f2);
+  env(f2,t,S.lvl*.55,.001,.035).connect(MASTER);
+
+  /* 3. הד: זנב שקט שנמשך ונותן תחושת מרחב פתוח */
+  const n3=noiseSrc(),f3=AC.createBiquadFilter();
+  f3.type='bandpass';f3.frequency.value=S.body*.7;f3.Q.value=.6;
+  n3.connect(f3);
+  env(f3,t+.02,S.lvl*.16,.03,S.tail).connect(MASTER);
+
+  /* 4. הבעיטה הנמוכה */
+  const o=AC.createOscillator();o.type='sine';
+  o.frequency.setValueAtTime(S.body*.22,t);
+  o.frequency.exponentialRampToValueAtTime(42,t+S.dec*.8);
+  env(o,t,S.lvl*.5,.004,S.dec*.9).connect(MASTER);
+
+  [n1,n2,n3,o].forEach(x=>{x.start(t);x.stop(t+S.dec+S.tail+.1)});
+}
+/* פגיעה בקרקע או בקיר: טפיחה קצרה ויבשה */
+function impactSfx(far){
+  if(!audio())return;
+  const t=AC.currentTime,n=noiseSrc(),f=AC.createBiquadFilter();
+  f.type='bandpass';f.frequency.value=far?900:1700;f.Q.value=1.4;
+  n.connect(f);env(f,t,far?.06:.14,.002,.07).connect(MASTER);
+  n.start(t);n.stop(t+.12);
+}
+/* צעד: רעש קצר ועמום, גובה משתנה קצת בכל פעם */
+function stepSfx(){
+  if(!audio())return;
+  const t=AC.currentTime,n=noiseSrc(1,.8+Math.random()*.5),f=AC.createBiquadFilter();
+  f.type='lowpass';f.frequency.value=620+Math.random()*260;
+  n.connect(f);env(f,t,.085,.004,.075).connect(MASTER);
+  n.start(t);n.stop(t+.14);
+}
+/* צלילי ממשק — טון נקי מתאים להם דווקא */
+function tone(f0,f1,dur,type,lvl){
+  if(!audio())return;
+  const t=AC.currentTime,o=AC.createOscillator();
+  o.type=type||'triangle';
+  o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
+  env(o,t,lvl||.12,.006,dur).connect(MASTER);
+  o.start(t);o.stop(t+dur+.05);
+}
+function sfx(k,a,b){
+  if(!audio())return;
+  if(AC.state==='suspended')AC.resume();
+  switch(k){
+    case 'shot': case 'boom': gunShot(a||'rifle',b);break;
+    case 'impact': impactSfx(a);break;
+    case 'step':  stepSfx();break;
+    case 'kill':  tone(520,1180,.20,'triangle',.16);setTimeout(()=>tone(780,1560,.16,'triangle',.12),90);break;
+    case 'pick':  tone(680,1020,.09,'sine',.10);break;
+    case 'chest': tone(440,880,.16,'triangle',.11);setTimeout(()=>tone(660,1320,.20,'sine',.09),110);break;
+    case 'heal':  tone(330,620,.34,'sine',.08);break;
+    case 'reload':tone(200,120,.07,'square',.07);setTimeout(()=>tone(320,180,.08,'square',.07),170);break;
+    case 'jump':  tone(300,480,.08,'sine',.07);break;
+    case 'land':  impactSfx(false);tone(120,60,.13,'sine',.11);break;
+    case 'hurt':  tone(220,110,.14,'sawtooth',.10);break;
+    case 'whoosh':{
+      const t=AC.currentTime,n=noiseSrc(),f=AC.createBiquadFilter();
+      f.type='bandpass';f.frequency.setValueAtTime(300,t);
+      f.frequency.exponentialRampToValueAtTime(1400,t+1.2);f.Q.value=.8;
+      n.connect(f);env(f,t,.12,.4,1.1).connect(MASTER);
+      n.start(t);n.stop(t+1.8);break;}
+    case 'chute':{
+      const t=AC.currentTime,n=noiseSrc(),f=AC.createBiquadFilter();
+      f.type='lowpass';f.frequency.value=900;
+      n.connect(f);env(f,t,.22,.05,.5).connect(MASTER);
+      n.start(t);n.stop(t+.7);break;}
+    case 'win':   [0,140,280,460].forEach((d,i)=>setTimeout(()=>tone([523,659,784,1047][i],[523,659,784,1047][i]*1.5,.3,'triangle',.14),d));break;
+  }
 }
 
 /* ---------------- סקינים ---------------- */
@@ -1691,6 +2090,9 @@ function frame(){
     cam.position.set(Math.cos(a)*330,165,Math.sin(a)*330);
     cam.lookAt(0,10,0);
   }
+  stepWater(dt);
+  if(tuftMat&&tuftMat.userData.sh)tuftMat.userData.sh.uniforms.uT.value=TIME;
+  if(P.state!=='menu'&&P.state!=='bus')moveGrass(P.x,P.z);
   stepFx(dt);stepTip(dt);
   REN.render(scene,cam);
 }
@@ -1700,8 +2102,8 @@ function boot(){
   const bar=$('#loadB');
   const steps=[
     ['טוען את האי…',()=>{initEngine()}],
-    ['בונה את הקרקע…',()=>{buildTerrain()}],
-    ['מציב בניינים…',()=>{buildProps()}],
+    ['בונה את הקרקע…',()=>{buildTerrain();upgradeWater()}],
+    ['מציב בניינים…',()=>{buildProps();buildGrass()}],
     ['מכין את הציוד…',()=>{buildFx();buildBus();BUS.visible=false}],
     ['כמעט מוכן…',()=>{bindInput();renderSkins();showBest();fillHow()}]
   ];
