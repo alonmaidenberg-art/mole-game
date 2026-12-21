@@ -68,9 +68,22 @@ body{position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none
 #crosshair i:nth-child(2){left:11px;bottom:0;width:2px;height:8px}
 #crosshair i:nth-child(3){top:12px;left:0;width:8px;height:2px}
 #crosshair i:nth-child(4){top:12px;right:0;width:8px;height:2px}
+/* מספרי נזק שעולים מעל מי שפגעת בו */
+.dn{position:absolute;font:900 19px system-ui;color:#fff;opacity:0;white-space:nowrap;
+  text-shadow:0 2px 4px #000,0 0 9px rgba(0,0,0,.9);will-change:transform,opacity,left,top}
+.dn.crit{color:#ffd23f;font-size:26px}
+.dn.crit::after{content:"!";font-size:18px;margin-inline-start:2px}
 #hitm{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0;
   transition:opacity .12s;color:#ff5a5a;font:900 30px/34px system-ui;text-align:center;text-shadow:0 0 6px #000}
 
+#scope{position:absolute;inset:0;opacity:0;transition:opacity .12s;pointer-events:none}
+#scope.on{opacity:1}
+#scope i{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,
+  rgba(0,0,0,0) 27%,rgba(0,0,0,.82) 33%,rgba(0,0,0,.97) 60%)}
+#scope b{position:absolute;left:50%;top:50%;width:2px;height:220px;margin:-110px 0 0 -1px;
+  background:rgba(255,80,80,.75);box-shadow:0 0 0 160px transparent}
+#scope b::before{content:"";position:absolute;left:-110px;top:109px;width:220px;height:2px;
+  background:rgba(255,80,80,.75)}
 #storm{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 96px);left:50%;transform:translateX(-50%);
   background:rgba(8,16,28,.74);border:2px solid rgba(160,110,255,.5);border-radius:12px;
   padding:4px 12px;font:800 13px system-ui;white-space:nowrap;text-shadow:0 2px 5px #000}
@@ -99,6 +112,7 @@ body{position:fixed;inset:0;width:100%;user-select:none;-webkit-user-select:none
 #bFire{right:calc(18px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:86px;height:86px;font-size:30px}
 #bJump{right:calc(116px + env(safe-area-inset-right));bottom:calc(52px + env(safe-area-inset-bottom));width:62px;height:62px}
 #bHeal{right:calc(20px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:62px;height:62px}
+#bAim{right:calc(118px + env(safe-area-inset-right));bottom:calc(196px + env(safe-area-inset-bottom));width:56px;height:56px;font-size:20px}
 
 /* ---------- מסכים ---------- */
 .screen{color:#fff;position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
@@ -164,6 +178,8 @@ table.res td:last-child{font-weight:900;text-align:left}
          width:58px;height:58px}
   #bHeal{right:calc(110px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));
          width:58px;height:58px}
+  #bAim{right:calc(26px + env(safe-area-inset-right));bottom:calc(200px + env(safe-area-inset-bottom));
+        width:54px;height:54px;font-size:19px}
 }
 #load i{display:block;height:100%;width:0;background:#ffd23f;transition:width .2s}
 </style>
@@ -178,6 +194,7 @@ table.res td:last-child{font-weight:900;text-align:left}
   <div id="feed"></div>
   <div id="crosshair"><i></i><i></i><i></i><i></i></div>
   <div id="hitm">✕</div>
+  <div id="scope"><i></i><b></b></div>
   <div id="vit">
     <div class="gbar"><i id="hpF" style="width:100%"></i><span id="hpT">100</span></div>
     <div class="gbar"><i id="shF" style="width:0"></i><span id="shT">0</span></div>
@@ -193,6 +210,7 @@ table.res td:last-child{font-weight:900;text-align:left}
   <div class="tb" id="bFire">🔫</div>
   <div class="tb" id="bJump">⤒</div>
   <div class="tb" id="bHeal">✚</div>
+  <div class="tb hide" id="bAim">🔭</div>
 </div>
 
 <div id="tip"></div>
@@ -251,6 +269,7 @@ if(EN){document.documentElement.lang='en';document.documentElement.dir='ltr'}
 const COARSE=matchMedia('(pointer:coarse)').matches||innerWidth<860;
 const ISLE=250;            /* רדיוס החוף */
 const PLAYERS=100;
+const BASEFOV=72;
 
 /* ---------------- מנוע ---------------- */
 let REN,scene,cam,clock;
@@ -261,7 +280,7 @@ function initEngine(){
   R3.upgrade(REN,{exposure:1.04});
   R3.shadowAll();
   scene=new THREE.Scene();
-  cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.35,1400);
+  cam=new THREE.PerspectiveCamera(BASEFOV,innerWidth/innerHeight,.35,1400);
   R3.sky(scene,'day',{radius:900,fogNear:120,fogFar:760});
   R3.env(REN,scene,'day');
   const L=R3.sun(scene,{position:[180,260,120],intensity:1.3,ambient:.5,
@@ -288,7 +307,10 @@ function hAt(x,z){
   let h=Math.sin(x*.0121)*Math.cos(z*.0103)*7.5
        +Math.sin(x*.0287+1.7)*Math.cos(z*.0253-.6)*3.1
        +Math.sin(x*.065-2.2)*Math.cos(z*.0594)*1.05;
-  h+=hill(x,z,-104,-86,52,19)+hill(x,z,118,64,44,15)+hill(x,z,-24,142,38,12);
+  /* שתי פסגות אמיתיות ועוד גבעות. ההר הצפוני הוא הנקודה הגבוהה
+     באי — משם רואים הכול, אבל אין מחסה ואי אפשר לרדת מהר. */
+  h+=hill(x,z,-150,28,84,56)+hill(x,z,112,-132,70,41);
+  h+=hill(x,z,-104,-86,52,17)+hill(x,z,118,64,44,13)+hill(x,z,-24,142,38,11);
   const y=h*fall+fall*3.4-2.1;
   /* מדף חול רדוד עד קצה השטח ההליך: אחרת נוחתים מתחת למים ורואים כחול */
   return d<WALK?Math.max(y,.35):y;
@@ -317,7 +339,8 @@ function buildTerrain(){
   geo.rotateX(-Math.PI/2);
   const p=geo.attributes.position,col=new Float32Array(p.count*3);
   const cGrass=new THREE.Color('#6f9c4e'),cDark=new THREE.Color('#4d7439'),
-        cSand=new THREE.Color('#e4cf9b'),cRock=new THREE.Color('#9a9384');
+        cSand=new THREE.Color('#e4cf9b'),cRock=new THREE.Color('#8f887a'),
+        cSnow=new THREE.Color('#eef3f7');
   const c=new THREE.Color();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i),y=hAt(x,z);
@@ -325,7 +348,8 @@ function buildTerrain(){
     /* חול ליד המים, סלע על הפסגות, דשא באמצע */
     if(y<1.5)c.copy(cSand);
     else if(y<3.2)c.copy(cSand).lerp(cGrass,(y-1.5)/1.7);
-    else if(y>15)c.copy(cGrass).lerp(cRock,clamp((y-15)/7,0,.8));
+    else if(y>40)c.copy(cRock).lerp(cSnow,clamp((y-40)/9,0,1));
+    else if(y>17)c.copy(cGrass).lerp(cRock,clamp((y-17)/16,0,1));
     else c.copy(cDark).lerp(cGrass,clamp((y-3)/8,0,1));
     const n=.9+Math.sin(x*.4)*Math.cos(z*.37)*.1;
     col[i*3]=c.r*n;col[i*3+1]=c.g*n;col[i*3+2]=c.b*n;
@@ -358,10 +382,15 @@ let WATER=null;
 /* ---------------- מכשולים: רשת מרחבית ----------------
    200+ קופסאות קיר מול 100 בוטים זה יותר מדי בדיקות בפריים. הרשת
    מחלקת את האי לתאים של 34 יחידות, וכל בדיקה נוגעת רק בתא אחד. */
-const GC=34,grid=new Map();
+/* תא של 16 מטר: עם אלפי מדרגות, תא של 34 החזיק 560 קופסאות
+   וכל בדיקת התנגשות עברה על כולן. */
+const GC=16,grid=new Map();
 function gkey(x,z){return ((x+600)/GC|0)+','+((z+600)/GC|0)}
-function addBox(x,z,w,d,y0,y1){
-  const b={x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:y0,y1:y1,top:y1};
+function addBox(x,z,w,d,y0,y1,step){
+  /* step=1 : מדרגה. מרימה את מי שדורך עליה אבל אף פעם לא חוסמת.
+     בפינות גרם המדרגות נערמות שלוש זו על זו, והשלישית גבוהה ב-0.66
+     מהרגל — מעל סף הטיפוס — ויצרה קיר בלתי נראה באמצע המדרגות. */
+  const b={x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:y0,y1:y1,top:y1,st:step?1:0};
   for(let gx=b.x0-GC;gx<=b.x1+GC;gx+=GC)for(let gz=b.z0-GC;gz<=b.z1+GC;gz+=GC){
     const k=gkey(gx,gz);let c=grid.get(k);if(!c)grid.set(k,c=[]);
     if(c.indexOf(b)<0)c.push(b);
@@ -380,7 +409,11 @@ const ZONES=[
   {n:T('תחנת הכוח','Power Station'),     x: 118, z:  64, r:30, houses:6, loot:8},
   {n:T('העיר העתיקה','Old Town'),        x: -38, z: -176, r:36, houses:8, loot:9},
   {n:T('המצוק','The Cliff'),             x: 176, z: -118, r:28, houses:4, loot:6},
-  {n:T('האגם','The Lake'),               x: -24, z: 142, r:26, houses:3, loot:5}
+  {n:T('האגם','The Lake'),               x: -24, z: 142, r:26, houses:3, loot:5},
+  {n:T('העיר הגדולה','Big City'),        x:  52, z:  -8, r:46, houses:4, loot:14, towers:10},
+  {n:T('נמל הברזל','Iron Port'),         x:-120, z: -10, r:38, houses:3, loot:11, towers:7},
+  {n:T('פסגת הצפון','North Peak'),       x:-150, z:  28, r:30, houses:2, loot:8},
+  {n:T('ההר המזרחי','East Mount'),       x: 112, z:-132, r:28, houses:2, loot:7}
 ];
 
 /* ---------------- בניינים, עצים, סלעים ----------------
@@ -388,7 +421,7 @@ const ZONES=[
    וכל העצים עוד שתיים. בלי זה טלפון נחנק על 30 בתים. */
 const dummy=new THREE.Object3D();
 function buildProps(){
-  const walls=[],roofs=[];
+  const walls=[],roofs=[],stepsR=[];
 
   function house(cx,cz,w,d,h,rot){
     const y0=hAt(cx,cz),t=.42,c=Math.cos(rot),s=Math.sin(rot);
@@ -416,12 +449,87 @@ function buildProps(){
     addBox(cx,cz,W+.8,D+.8,y0+h,y0+h+.42);
   }
 
+  /* ---- מגדלי עיר ----
+     גוש אטום (אי אפשר להיכנס), אבל יש גרם מדרגות חיצוני שמוביל לגג.
+     עם נזק נפילה זה הופך את הגגות למקום הכי טוב והכי מסוכן באי. */
+  function tower(cx,cz,w,d,floors){
+    /* על מדרון, גובה המרכז לא מספיק: הבניין היה מרחף בצד הנמוך.
+       הבסיס הוא הנקודה הנמוכה ביותר בטביעת הרגל, אז הוא תמיד נעוץ. */
+    let y0=hAt(cx,cz);
+    for(const o of [[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]])
+      y0=Math.min(y0,hAt(cx+o[0]*w,cz+o[1]*d));
+    const fh=3.4,h=floors*fh+(hAt(cx,cz)-y0),t=.45,top=y0+h;
+    addBox(cx,cz,w,d,y0,top);                 /* התנגשות: גוש אחד */
+    walls.push({x:cx,z:cz-d/2,w:w,d:t,h:h,y0},{x:cx,z:cz+d/2,w:w,d:t,h:h,y0},
+               {x:cx-w/2,z:cz,w:t,d:d,h:h,y0},{x:cx+w/2,z:cz,w:t,d:d,h:h,y0});
+    for(let i=1;i<floors;i++)                 /* פס בין קומות */
+      walls.push({x:cx,z:cz,w:w+.45,d:d+.45,h:.3,y0:y0+i*fh});
+    roofs.push({x:cx,z:cz,w:w+.7,d:d+.7,y:top});
+    addBox(cx,cz,w+.7,d+.7,top,top+.42);
+    /* מעקה בשלושה צדדים — בצד הרביעי עולים מהמדרגות */
+    const gap=ri(0,3),ph=.95,ry=top+.42;
+    [[0,-1],[0,1],[-1,0],[1,0]].forEach((v,i)=>{
+      if(i===gap)return;
+      const bw=v[0]?.32:w+.7,bd=v[1]?.32:d+.7;
+      const bx=cx+v[0]*(w/2+.2),bz=cz+v[1]*(d/2+.2);
+      walls.push({x:bx,z:bz,w:bw,d:bd,h:ph,y0:ry});
+      addBox(bx,bz,bw,bd,ry,ry+ph);
+    });
+    stairsUp(cx,cz,w,d,y0,ry);
+  }
+  /* מדרגות שמקיפות את המגדל. כל מדרגה נמוכה מ-0.35, וזה בדיוק הסף
+     שמעליו ההתנגשות חוסמת — אז הן עולות מאליהן בלי קוד טיפוס. */
+  function stairsUp(cx,cz,w,d,y0,top){
+    /* עלייה 0.22 כל 0.45 מטר: כל מדרגה חופפת את קודמתה ביותר
+       מחצי, אז המשטח רציף ואין נקודה שאפשר 'ליפול בין' שתיים. */
+    const out=1.40,rise=.34,run=.62,hw=w/2+out,hd=d/2+out;
+    const pts=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
+    /* מתחילים מהקרקע האמיתית מתחת למדרגה הראשונה, לא מבסיס הבניין */
+    let y=hAt(cx+pts[0][0],cz+pts[0][1])+rise,seg=0,t=0,guard=0;
+    while(y<top&&guard++<700){
+      const a=pts[seg],bb=pts[(seg+1)%4];
+      const len=Math.hypot(bb[0]-a[0],bb[1]-a[1]);
+      t+=run;
+      if(t>len){t-=len;seg=(seg+1)%4;continue}
+      const k=t/len,x=cx+a[0]+(bb[0]-a[0])*k,z=cz+a[1]+(bb[1]-a[1])*k;
+      const horiz=Math.abs(bb[0]-a[0])>Math.abs(bb[1]-a[1]);
+      /* רוחב 2.3: המדרגות הן מדרך, לא קורה. בפינות הספירלה המעבר
+         חייב להיות רחב, אחרת נופלים בדיוק בסיבוב. */
+      const sw=horiz?run+.16:2.3,sd=horiz?2.3:run+.16;
+      /* כל מדרגה יורדת עד הקרקע — אחרת על מדרון היא מרחפת באוויר */
+      const foot=Math.min(y-rise,hAt(x,z)-.2);
+      stepsR.push({x,z,w:sw,d:sd,h:y-foot,y0:foot});
+      addBox(x,z,sw,sd,foot,y,1);
+      y+=rise;
+    }
+  }
+  ZONES.forEach(zo=>{
+    if(!zo.towers)return;
+    /* רשת רופפת עם רחובות ביניהן */
+    const cols=Math.ceil(Math.sqrt(zo.towers)),step=zo.r*1.95/cols;
+    let made=0;
+    for(let gx=0;gx<cols&&made<zo.towers;gx++)
+      for(let gz=0;gz<cols&&made<zo.towers;gz++){
+        const x=zo.x+(gx-(cols-1)/2)*step+rnd(-2.5,2.5);
+        const z=zo.z+(gz-(cols-1)/2)*step+rnd(-2.5,2.5);
+        if(Math.hypot(x,z)>ISLE-30)continue;
+        if(hAt(x,z)<2.2)continue;
+        const tw=rnd(8,13),td=rnd(8,12);
+        /* גרם המדרגות יוצא 2.6 מטר מכל קיר. אם מגדל שכן קרוב מזה,
+           המדרגות נכנסות לתוכו ואי אפשר לעלות. */
+        const pad=tw/2+4.5;
+        if(nearBoxes(x,z).some(b2=>x>b2.x0-pad&&x<b2.x1+pad&&z>b2.z0-pad&&z<b2.z1+pad))continue;
+        tower(x,z,tw,td,ri(3,6));made++;
+      }
+  });
+
   /* בתים באזורים */
   ZONES.forEach(zo=>{
     for(let i=0;i<zo.houses;i++){
       const a=rnd(0,TAU),rr=Math.sqrt(Math.random())*zo.r;
       const x=zo.x+Math.cos(a)*rr,z=zo.z+Math.sin(a)*rr;
       if(Math.hypot(x,z)>ISLE-18)continue;
+      if(nearBoxes(x,z).some(b2=>x>b2.x0-7&&x<b2.x1+7&&z>b2.z0-7&&z<b2.z1+7))continue;
       house(x,z,rnd(7,13),rnd(7,12),rnd(3.6,7.2),Math.random()<.5?0:1);
     }
   });
@@ -439,6 +547,10 @@ function buildProps(){
   mkInstanced(roofs,R3.tex(R3.wood(9),3,2,true),.78,0,
     ['#a3603a','#8d5330','#b06c42','#7d4a2c'],(o,i)=>{
       dummy.position.set(o.x,o.y+.21,o.z);dummy.scale.set(o.w,.42,o.d)});
+  /* המדרגות בצבע אחר מהקירות — אחרת אף אחד לא מבין שאפשר לעלות */
+  mkInstanced(stepsR,R3.tex(R3.metalBrushed(4,'#8d9099'),1,1,true),.52,.45,
+    ['#b9a05c','#c7ae66','#a89052','#cdb974'],o=>{
+      dummy.position.set(o.x,o.y0+o.h/2,o.z);dummy.scale.set(o.w,o.h,o.d)});
 
   /* ---- עצים ---- */
   const trees=[];
@@ -448,7 +560,7 @@ function buildProps(){
     if(y<2.2)continue;                                  /* לא על החול */
     if(nearBoxes(x,z).some(b=>x>b.x0-2&&x<b.x1+2&&z>b.z0-2&&z<b.z1+2))continue;
     trees.push({x,z,y,s:rnd(.75,1.45),rot:rnd(0,TAU)});
-    SOLIDS.push({x,z,r:.65});
+    SOLIDS.push({x,z,r:.65,base:y,top:y+4.4});
   }
   const trunkG=new THREE.CylinderGeometry(.26,.38,4.2,6);
   mkInstancedG(trees,trunkG,R3.tex(R3.wood(3,['#6b4a2c','#5d3f24']),1,2,true),.95,0,
@@ -467,7 +579,7 @@ function buildProps(){
     const x=Math.cos(a)*rr,z=Math.sin(a)*rr,y=hAt(x,z);
     if(y<.4)continue;
     rocks.push({x,z,y,s:rnd(.7,2.6),rot:rnd(0,TAU)});
-    SOLIDS.push({x,z,r:.85});
+    SOLIDS.push({x,z,r:.85,base:y,top:y+1.6});
   }
   mkInstancedG(rocks,new THREE.IcosahedronGeometry(1,0),null,.95,.02,
     ['#8c8678','#9b9486','#7a7468','#a69e8e'],o=>{
@@ -779,7 +891,7 @@ function updateCam(dt){
   const hy=P.y+1.55;
   const cp=Math.cos(P.pitch),sp=Math.sin(P.pitch);
   const fx=Math.sin(P.yaw)*cp,fz=Math.cos(P.yaw)*cp;
-  const bx=CAMOFF.back;
+  const bx=CAMOFF.back*(P.aimOn?.52:1);
   /* נקודת היעד של המצלמה */
   const rx=Math.cos(P.yaw),rz=-Math.sin(P.yaw);
   let tx=P.x-fx*bx+rx*CAMOFF.side, ty=hy-sp*bx+CAMOFF.up, tz=P.z-fz*bx+rz*CAMOFF.side;
@@ -815,7 +927,10 @@ function moveEntity(e,dx,dz,rad){
   const c=nearBoxes(nx,nz);
   for(let i=0;i<c.length;i++){
     const b=c[i];
-    if(e.y+1.5<b.y0||e.y+.35>b.y1)continue;              /* מעל הגג או מתחת */
+    /* 0.62 הוא גובה המדרגה שאפשר לעלות עליה בלי קפיצה. היה 0.35,
+       ואז מדרגות חופפות יצרו קירות בלתי נראים באמצע גרם המדרגות. */
+    if(b.st)continue;                                    /* מדרגה לא חוסמת */
+    if(e.y+1.5<b.y0||e.y+.62>b.y1)continue;              /* מעל הגג או מתחת */
     if(nx>b.x0-rad&&nx<b.x1+rad&&nz>b.z0-rad&&nz<b.z1+rad){
       const pL=nx-(b.x0-rad),pR=(b.x1+rad)-nx,pD=nz-(b.z0-rad),pU=(b.z1+rad)-nz;
       const m=Math.min(pL,pR,pD,pU);
@@ -823,9 +938,12 @@ function moveEntity(e,dx,dz,rad){
       else if(m===pD)nz=b.z0-rad;else nz=b.z1+rad;
     }
   }
-  /* גזעים וסלעים */
+  /* גזעים וסלעים — רק אם באמת בגובה שלהם. בלי בדיקת הגובה עץ
+     שגדל למרגלות מגדל חסם את השחקן גם חמישה-עשר מטר מעליו, על
+     גרם המדרגות. */
   for(let i=0;i<SOLIDS.length;i++){
     const s=SOLIDS[i],ddx=nx-s.x,ddz=nz-s.z,rr=s.r+rad;
+    if(e.y>s.top||e.y+1.7<s.base)continue;
     if(Math.abs(ddx)>rr||Math.abs(ddz)>rr)continue;
     const d=Math.hypot(ddx,ddz);
     if(d<rr&&d>.001){nx=s.x+ddx/d*rr;nz=s.z+ddz/d*rr}
@@ -840,26 +958,112 @@ function moveEntity(e,dx,dz,rad){
    אין מחסן תחמושת שנגמר: יש מחסנית וטעינה מחדש. ילד שנתקע בלי כדורים
    באמצע משחק של עשר דקות פשוט סוגר את הדף. */
 const GUNS=[
-  {id:'pistol',n:T('אקדח','Pistol'),      emo:'🔫',dmg:26, rate:.34,range:72, spread:.013,mag:12,rl:1.15,auto:false,score:1,rec:.013},
-  {id:'smg',   n:T('תת-מקלע','SMG'),      emo:'💨',dmg:15, rate:.085,range:50,spread:.034,mag:30,rl:1.55,auto:true, score:2,rec:.007},
-  {id:'shot',  n:T('רובה ציד','Shotgun'), emo:'💥',dmg:12, rate:.82,range:28, spread:.070,mag:6, rl:2.0, auto:false,score:3,pel:8,rec:.040},
-  {id:'rifle', n:T('רובה סער','Rifle'),   emo:'🎯',dmg:33, rate:.40,range:150,spread:.007,mag:20,rl:1.85,auto:true, score:4,rec:.016},
-  {id:'snipe', n:T('צלפת','Sniper'),      emo:'🔭',dmg:92, rate:1.5, range:320,spread:.001,mag:5, rl:2.5, auto:false,score:5,rec:.055}
+  {f:'p',n:T('אקדח כיס','Pocket Pistol'),emo:'🔫',dmg:20,rate:.28,mag:10,rl:.95,range:55,spread:.018,rec:.014},
+  {f:'p',n:T('אקדח שדה','Field Pistol'),emo:'🔫',dmg:25,rate:.33,mag:12,rl:1.05,range:65,spread:.014,rec:.014},
+  {f:'p',n:T('תשיעייה מהירה','Rapid Nine'),emo:'🔫',dmg:14,rate:.145,mag:18,rl:1.25,range:50,spread:.022,rec:.014,auto:1},
+  {f:'p',n:T('אקדח כבד','Heavy Sidearm'),emo:'🔫',dmg:37,rate:.5,mag:8,rl:1.3,range:70,spread:.012,rec:.014},
+  {f:'p',n:T('מאגנום','Magnum'),emo:'🔫',dmg:52,rate:.72,mag:6,rl:1.55,range:85,spread:.009,rec:.014},
+  {f:'p',n:T('אקדח שקט','Hushed Pistol'),emo:'🔫',dmg:23,rate:.31,mag:14,rl:1.15,range:60,spread:.015,rec:.014,quiet:1},
+  {f:'p',n:T('אקדח תאומים','Twin Shot'),emo:'🔫',dmg:16,rate:.38,mag:16,rl:1.35,range:48,spread:.028,rec:.014,pel:2},
+  {f:'p',n:T('אקדח טקטי','Tactical Nine'),emo:'🔫',dmg:29,rate:.4,mag:10,rl:1.2,range:90,spread:.008,rec:.014,sc:1.35},
+  {f:'s',n:T('תת-מקלע קל','Light SMG'),emo:'💨',dmg:13,rate:.072,mag:28,rl:1.45,range:42,spread:.038,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון קומפקטי','Compact SMG'),emo:'💨',dmg:12,rate:.065,mag:25,rl:1.35,range:38,spread:.042,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון סער','Assault SMG'),emo:'💨',dmg:15,rate:.082,mag:32,rl:1.6,range:48,spread:.034,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון כבד','Heavy SMG'),emo:'💨',dmg:18,rate:.098,mag:30,rl:1.8,range:52,spread:.03,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון היפר','Hyper SMG'),emo:'💨',dmg:9,rate:.049,mag:40,rl:1.75,range:36,spread:.048,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון שקט','Silent SMG'),emo:'💨',dmg:14,rate:.086,mag:26,rl:1.5,range:45,spread:.033,rec:.007,auto:1,quiet:1},
+  {f:'s',n:T('מקלעון תאום','Twin SMG'),emo:'💨',dmg:8,rate:.044,mag:50,rl:2.05,range:34,spread:.052,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון מדויק','Precision SMG'),emo:'💨',dmg:17,rate:.1,mag:24,rl:1.55,range:58,spread:.02,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון ותיק','Veteran SMG'),emo:'💨',dmg:16,rate:.09,mag:28,rl:1.5,range:50,spread:.031,rec:.007,auto:1},
+  {f:'s',n:T('מקלעון רפאים','Ghost SMG'),emo:'💨',dmg:14,rate:.07,mag:35,rl:1.65,range:44,spread:.036,rec:.007,auto:1,quiet:1},
+  {f:'a',n:T('רובה סער','Assault Rifle'),emo:'🎯',dmg:24,rate:.125,mag:30,rl:1.85,range:110,spread:.013,rec:.012,auto:1},
+  {f:'a',n:T('רובה סער קל','Light Rifle'),emo:'🎯',dmg:21,rate:.108,mag:28,rl:1.7,range:100,spread:.015,rec:.012,auto:1},
+  {f:'a',n:T('רובה סער כבד','Heavy Rifle'),emo:'🎯',dmg:29,rate:.15,mag:25,rl:2.05,range:120,spread:.011,rec:.012,auto:1},
+  {f:'a',n:T('רובה פיקוד','Command Rifle'),emo:'🎯',dmg:26,rate:.13,mag:30,rl:1.9,range:125,spread:.01,rec:.012,auto:1,sc:1.4},
+  {f:'a',n:T('רובה צרור','Burst Rifle'),emo:'🎯',dmg:23,rate:.095,mag:30,rl:1.8,range:115,spread:.012,rec:.012,bu:3},
+  {f:'a',n:T('רובה סער מהיר','Fast Rifle'),emo:'🎯',dmg:19,rate:.095,mag:32,rl:1.75,range:95,spread:.017,rec:.012,auto:1},
+  {f:'a',n:T('רובה שדה','Field Rifle'),emo:'🎯',dmg:25,rate:.128,mag:28,rl:1.88,range:112,spread:.013,rec:.012,auto:1},
+  {f:'a',n:T('רובה חי"ר','Infantry Rifle'),emo:'🎯',dmg:27,rate:.138,mag:30,rl:1.95,range:118,spread:.012,rec:.012,auto:1},
+  {f:'a',n:T('רובה סער שקט','Quiet Rifle'),emo:'🎯',dmg:22,rate:.118,mag:30,rl:1.82,range:105,spread:.014,rec:.012,auto:1,quiet:1},
+  {f:'a',n:T('רובה סער מדויק','Marksman AR'),emo:'🎯',dmg:28,rate:.145,mag:24,rl:1.9,range:135,spread:.008,rec:.012,auto:1,sc:1.5},
+  {f:'a',n:T('רובה סופה','Storm Rifle'),emo:'🎯',dmg:20,rate:.098,mag:35,rl:2,range:100,spread:.016,rec:.012,auto:1},
+  {f:'a',n:T('רובה אלוף','Champion Rifle'),emo:'🎯',dmg:31,rate:.155,mag:30,rl:2.1,range:130,spread:.009,rec:.012,auto:1,sc:1.4},
+  {f:'h',n:T('רובה ציד','Shotgun'),emo:'💥',dmg:11,rate:.85,mag:6,rl:2,range:24,spread:.075,rec:.042,pel:9},
+  {f:'h',n:T('רובה ציד כפול','Double Barrel'),emo:'💥',dmg:15,rate:1.05,mag:2,rl:1.7,range:22,spread:.082,rec:.042,pel:10},
+  {f:'h',n:T('רובה ציד טקטי','Tactical Shotgun'),emo:'💥',dmg:9,rate:.62,mag:8,rl:2.25,range:27,spread:.07,rec:.042,pel:8},
+  {f:'h',n:T('רובה ציד אוטומטי','Auto Shotgun'),emo:'💥',dmg:7,rate:.38,mag:10,rl:2.6,range:20,spread:.088,rec:.042,auto:1,pel:7},
+  {f:'h',n:T('רובה ציד כבד','Heavy Shotgun'),emo:'💥',dmg:14,rate:1,mag:5,rl:2.35,range:26,spread:.072,rec:.042,pel:9},
+  {f:'h',n:T('רובה ציד קצר','Sawed-Off'),emo:'💥',dmg:13,rate:.8,mag:4,rl:1.85,range:17,spread:.105,rec:.042,pel:10},
+  {f:'h',n:T('רובה ציד מדויק','Choke Shotgun'),emo:'💥',dmg:10,rate:.78,mag:7,rl:2.15,range:34,spread:.048,rec:.042,pel:8},
+  {f:'h',n:T('רובה ציד קרבי','Combat Shotgun'),emo:'💥',dmg:8,rate:.5,mag:9,rl:2.4,range:23,spread:.08,rec:.042,auto:1,pel:8},
+  {f:'h',n:T('רובה ציד ענק','Siege Shotgun'),emo:'💥',dmg:17,rate:1.25,mag:4,rl:2.7,range:28,spread:.068,rec:.042,pel:11},
+  {f:'z',n:T('צלפת','Sniper'),emo:'🔭',dmg:88,rate:1.55,mag:5,rl:2.5,range:320,spread:.0012,rec:.055,sc:3},
+  {f:'z',n:T('צלפת קלה','Light Sniper'),emo:'🔭',dmg:72,rate:1.25,mag:6,rl:2.25,range:280,spread:.0018,rec:.055,sc:2.6},
+  {f:'z',n:T('צלפת כבדה','Heavy Sniper'),emo:'🔭',dmg:124,rate:2.05,mag:3,rl:3,range:340,spread:.001,rec:.055,sc:3.2},
+  {f:'z',n:T('צלפת חצי-אוטומטית','Semi Sniper'),emo:'🔭',dmg:58,rate:.85,mag:8,rl:2.4,range:260,spread:.0022,rec:.055,sc:2.4},
+  {f:'z',n:T('צלפת שקטה','Silent Sniper'),emo:'🔭',dmg:80,rate:1.6,mag:5,rl:2.55,range:300,spread:.0014,rec:.055,sc:2.9,quiet:1},
+  {f:'z',n:T('צלפת ציידים','Hunter Sniper'),emo:'🔭',dmg:95,rate:1.7,mag:4,rl:2.6,range:310,spread:.0012,rec:.055,sc:3},
+  {f:'z',n:T('צלפת מצוק','Cliff Sniper'),emo:'🔭',dmg:108,rate:1.9,mag:4,rl:2.85,range:360,spread:.0009,rec:.055,sc:3.4},
+  {f:'z',n:T('צלפת אלופים','Champion Sniper'),emo:'🔭',dmg:140,rate:2.3,mag:3,rl:3.2,range:380,spread:.0008,rec:.055,sc:3.6},
+  {f:'m',n:T('מקלע','Machine Gun'),emo:'🪖',dmg:20,rate:.095,mag:75,rl:3.4,range:105,spread:.028,rec:.009,auto:1},
+  {f:'m',n:T('מקלע קל','Light MG'),emo:'🪖',dmg:17,rate:.082,mag:60,rl:3,range:95,spread:.03,rec:.009,auto:1},
+  {f:'m',n:T('מקלע כבד','Heavy MG'),emo:'🪖',dmg:25,rate:.115,mag:100,rl:4.1,range:120,spread:.026,rec:.009,auto:1},
+  {f:'m',n:T('מקלע סובב','Rotary Gun'),emo:'🪖',dmg:12,rate:.07,mag:120,rl:4.5,range:90,spread:.04,rec:.009,auto:1},
+  {f:'m',n:T('מקלע מגדל','Turret Gun'),emo:'🪖',dmg:22,rate:.1,mag:80,rl:3.7,range:115,spread:.024,rec:.009,auto:1},
+  {f:'m',n:T('מקלע סערה','Storm MG'),emo:'🪖',dmg:19,rate:.088,mag:90,rl:3.8,range:100,spread:.029,rec:.009,auto:1},
+  {f:'d',n:T('רובה סמן','Marksman Rifle'),emo:'🎖️',dmg:46,rate:.48,mag:12,rl:2,range:190,spread:.004,rec:.026,sc:2},
+  {f:'d',n:T('רובה סמן קל','Light DMR'),emo:'🎖️',dmg:38,rate:.4,mag:15,rl:1.85,range:170,spread:.005,rec:.026,sc:1.8},
+  {f:'d',n:T('רובה סמן כבד','Heavy DMR'),emo:'🎖️',dmg:58,rate:.62,mag:10,rl:2.2,range:210,spread:.003,rec:.026,sc:2.2},
+  {f:'d',n:T('רובה סמן מהיר','Rapid DMR'),emo:'🎖️',dmg:33,rate:.33,mag:18,rl:1.95,range:160,spread:.006,rec:.026,sc:1.7},
+  {f:'d',n:T('רובה סמן צרור','Burst DMR'),emo:'🎖️',dmg:30,rate:.26,mag:15,rl:2.05,range:180,spread:.005,rec:.026,sc:1.9,bu:3},
+  {f:'d',n:T('רובה סמן שקט','Quiet DMR'),emo:'🎖️',dmg:44,rate:.5,mag:12,rl:2.1,range:185,spread:.004,rec:.026,sc:2,quiet:1},
+  {f:'d',n:T('רובה סמן אלוף','Champion DMR'),emo:'🎖️',dmg:66,rate:.7,mag:10,rl:2.35,range:230,spread:.003,rec:.026,sc:2.4},
+  {f:'x',n:T('רובה לייזר','Laser Rifle'),emo:'⚡',dmg:7,rate:.042,mag:160,rl:2.3,range:95,spread:.004,rec:.01,auto:1,beam:'#49f2ff'},
+  {f:'x',n:T('לייזר כבד','Heavy Laser'),emo:'⚡',dmg:9,rate:.055,mag:140,rl:2.8,range:110,spread:.003,rec:.01,auto:1,beam:'#ff4de0'},
+  {f:'x',n:T('לייזר צלפים','Beam Sniper'),emo:'⚡',dmg:17,rate:.105,mag:80,rl:2.6,range:240,spread:.001,rec:.01,auto:1,sc:2.4,beam:'#b48bff'},
+  {f:'x',n:T('רובה פלזמה','Plasma Gun'),emo:'⚡',dmg:42,rate:.42,mag:14,rl:2.15,range:90,spread:.012,rec:.01,aoe:4.2,beam:'#7dff9e'},
+  {f:'x',n:T('משגר רקטות','Rocket Launcher'),emo:'⚡',dmg:70,rate:1.7,mag:3,rl:3.1,range:150,spread:.01,rec:.01,aoe:7.5},
+  {f:'x',n:T('משגר רימונים','Grenade Launcher'),emo:'⚡',dmg:48,rate:1.05,mag:6,rl:2.7,range:95,spread:.018,rec:.01,aoe:6},
+  {f:'x',n:T('רובה רכבתי','Rail Gun'),emo:'⚡',dmg:132,rate:2.1,mag:3,rl:3,range:400,spread:.0006,rec:.01,sc:3.2,beam:'#ffd34d'},
+  {f:'x',n:T('רובה קרח','Freeze Gun'),emo:'⚡',dmg:12,rate:.07,mag:70,rl:2.4,range:55,spread:.02,rec:.01,auto:1,beam:'#9fe8ff',slow:1},
+  {f:'x',n:T('רובה ברקים','Tesla Gun'),emo:'⚡',dmg:11,rate:.075,mag:90,rl:2.5,range:45,spread:.03,rec:.01,auto:1,aoe:3,beam:'#ffe24d'},
+  {f:'x',n:T('תותח הגרעין','Core Cannon'),emo:'⚡',dmg:96,rate:2.4,mag:2,rl:3.6,range:120,spread:.008,rec:.01,aoe:10,beam:'#ff8a3d'}
 ];
+const FAMS={'p':[T('אקדח','Pistol'),'🔫'],'s':[T('תת-מקלע','SMG'),'💨'],'a':[T('רובה סער','Rifle'),'🎯'],'h':[T('רובה ציד','Shotgun'),'💥'],'z':[T('צלפת','Sniper'),'🔭'],'m':[T('מקלע','MG'),'🪖'],'d':[T('רובה סמן','DMR'),'🎖️'],'x':[T('מיוחד','Special'),'⚡']};
 const RAR=[{n:T('רגיל','Common'),c:'#b9c0cb',m:1},{n:T('נדיר','Rare'),c:'#5bd96a',m:1.12},
            {n:T('אפי','Epic'),c:'#51a8ff',m:1.26},{n:T('אגדי','Legendary'),c:'#c179ff',m:1.42},
            {n:T('זהב','Gold'),c:'#ffc83d',m:1.6}];
+/* ציון כוח לכל נשק = נזק לשנייה. משמש גם להחלפה אוטומטית וגם
+   לנדירות: ככל שהנשק חזק יותר כך קשה יותר למצוא אותו. */
+GUNS.forEach(g=>{
+  g.dps=g.dmg*(g.pel||1)/g.rate;
+  g.score=g.dps/40;
+  g.famN=FAMS[g.f][0];
+});
+const FAMW={p:14,s:20,a:22,h:14,z:8,m:7,d:9,x:6};
+const BYFAM={};
+GUNS.forEach(g=>{(BYFAM[g.f]=BYFAM[g.f]||[]).push(g)});
+Object.keys(BYFAM).forEach(k=>BYFAM[k].sort((a,b)=>a.dps-b.dps));
+
 function mkGun(gi,rr){
-  const g=GUNS[gi];
+  const g=typeof gi==='number'?GUNS[gi]:gi;
   return {g,rar:rr,ammo:g.mag,dmg:Math.round(g.dmg*RAR[rr].m)};
 }
+function pickFrom(list){
+  /* החזקים בתוך המשפחה נדירים יותר */
+  let t=0;const w=list.map((g,i)=>{const v=1/(1+i*.42);t+=v;return v});
+  let r=Math.random()*t;
+  for(let i=0;i<list.length;i++){r-=w[i];if(r<=0)return list[i]}
+  return list[0];
+}
 function rollGun(){
-  const w=[30,26,20,16,8],t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t,gi=0;
-  for(;gi<w.length;gi++){r-=w[gi];if(r<=0)break}
-  gi=Math.min(gi,4);
+  const keys=Object.keys(FAMW);
+  let t=0;keys.forEach(k=>t+=FAMW[k]);
+  let r=Math.random()*t,fam=keys[0];
+  for(const k of keys){r-=FAMW[k];if(r<=0){fam=k;break}}
   const rw=[42,28,17,9,4];let r2=Math.random()*100,rr=0;
   for(;rr<rw.length;rr++){r2-=rw[rr];if(r2<=0)break}
-  return mkGun(gi,Math.min(rr,4));
+  return mkGun(pickFrom(BYFAM[fam]),Math.min(rr,4));
 }
 function gunLabel(w){return w?w.g.emo+' '+w.g.n:T('אגרופים','Fists')}
 
@@ -1051,21 +1255,60 @@ function clearPath(ox,oy,oz,tx,ty,tz){
   }
   return true;
 }
+/* שתי ספירות לכל יריב: ראש וגוף. פגיעת ראש שווה נזק כפול, וזה
+   מה שנותן לכוונת הצלפים משמעות. */
+function sphereHit(px,py,pz,dx,dy,dz,r2,maxT){
+  const t=px*dx+py*dy+pz*dz;
+  if(t<.5||t>maxT)return -1;
+  const ex=px-dx*t,ey=py-dy*t,ez=pz-dz*t;
+  return (ex*ex+ey*ey+ez*ez<=r2)?t:-1;
+}
 function rayHit(ox,oy,oz,dx,dy,dz,range){
-  let best=null,bd=range;
+  let best=null,bd=range,bh=false;
   for(let i=0;i<bots.length;i++){
     const b=bots[i];if(!b.alive)continue;
-    const px=b.x-ox,py=b.y+1.05-oy,pz=b.z-oz;
-    const t=px*dx+py*dy+pz*dz;
-    if(t<.5||t>bd)continue;
-    const ex=px-dx*t,ey=py-dy*t,ez=pz-dz*t;
-    if(ex*ex+ey*ey+ez*ez>.42)continue;                    /* רדיוס פגיעה ~0.65 */
-    if(!clearPath(ox,oy,oz,b.x,b.y+1.05,b.z))continue;
-    best=b;bd=t;
+    const px=b.x-ox,pz=b.z-oz;
+    const tHead=sphereHit(px,b.y+1.62-oy,pz,dx,dy,dz,.098,bd);
+    const tBody=sphereHit(px,b.y+.95-oy,pz,dx,dy,dz,.26,bd);
+    let t=-1,head=false;
+    if(tHead>=0&&(tBody<0||tHead<=tBody)){t=tHead;head=true}
+    else if(tBody>=0)t=tBody;
+    if(t<0)continue;
+    if(!clearPath(ox,oy,oz,b.x,b.y+(head?1.62:.95),b.z))continue;
+    best=b;bd=t;bh=head;
   }
-  return {bot:best,d:bd,x:ox+dx*bd,y:oy+dy*bd,z:oz+dz*bd};
+  return {bot:best,head:bh,d:bd,x:ox+dx*bd,y:oy+dy*bd,z:oz+dz*bd};
 }
 
+/* מאגר של מספרי נזק. כל אחד נעוץ בנקודה בעולם ומוקרן למסך בכל
+   פריים, אז הוא נשאר על היריב גם כשהמצלמה זזה. */
+const dnums=[];
+function dmgNum(x,y,z,amount,crit){
+  let d=null;
+  for(let i=0;i<dnums.length;i++)if(dnums[i].t<=0){d=dnums[i];break}
+  if(!d){
+    if(dnums.length>=16){d=dnums[0];dnums.push(dnums.shift())}
+    else{const el=document.createElement('div');$('#hud').appendChild(el);
+      d={el,t:0};dnums.push(d)}
+  }
+  d.x=x;d.y=y;d.z=z;d.t=.9;
+  d.el.className='dn'+(crit?' crit':'');
+  d.el.textContent=Math.round(amount);
+}
+function stepDnums(dt){
+  for(let i=0;i<dnums.length;i++){
+    const d=dnums[i];
+    if(d.t<=0){if(d.el.style.opacity!=='0')d.el.style.opacity='0';continue}
+    d.t-=dt;
+    const k=1-d.t/.9;
+    V2.set(d.x,d.y+k*1.35,d.z).project(cam);
+    if(V2.z>1){d.el.style.opacity='0';continue}
+    d.el.style.left=((V2.x*.5+.5)*innerWidth)+'px';
+    d.el.style.top=((-V2.y*.5+.5)*innerHeight)+'px';
+    d.el.style.opacity=String(Math.min(1,d.t*3.5));
+    d.el.style.transform='translate(-50%,-50%) scale('+(1.25-k*.35)+')';
+  }
+}
 const tracers=[];
 function buildFx(){
   const lm=new THREE.LineBasicMaterial({color:0xfff0a8,transparent:true,opacity:.9});
@@ -1228,6 +1471,7 @@ function nearBot(b,dt,dp,playerUp){
   }
   /* תנועה */
   let gx,gz,spd=5.4;
+  if(b.slowT>0){b.slowT-=dt;spd*=.5}
   if(b.tgt){
     gx=b.tgt.p?P.x:b.tgt.o.x;gz=b.tgt.p?P.z:b.tgt.o.z;
     const d=Math.hypot(gx-b.x,gz-b.z);
@@ -1236,7 +1480,7 @@ function nearBot(b,dt,dp,playerUp){
       gx=b.x+Math.cos(b.yaw)*b.strafe*7;gz=b.z-Math.sin(b.yaw)*b.strafe*7;
       if(Math.random()<.012)b.strafe*=-1;
     }
-    spd=6.1;
+    spd=b.slowT>0?3.1:6.1;
   }else{gx=b.tx;gz=b.tz;b.yaw=Math.atan2(gx-b.x,gz-b.z)}
   const dd=Math.hypot(gx-b.x,gz-b.z);
   if(dd>1.2){
@@ -1255,7 +1499,9 @@ function nearBot(b,dt,dp,playerUp){
   if(b.tgt&&b.fire<=0){
     const tx=b.tgt.p?P.x:b.tgt.o.x,tz=b.tgt.p?P.z:b.tgt.o.z,ty=(b.tgt.p?P.y:b.tgt.o.y)+1.1;
     const d=Math.hypot(tx-b.x,tz-b.z);
-    b.fire=b.gun.g.rate*rnd(1.3,2.4)/Math.max(.4,b.skill);
+    /* רצפה של 0.6 שניות: עם 70 נשקים יש כאלה שיורים 20 פעמים
+       בשנייה, ובלי זה בוט עם מקלעון מחסל את השחקן מיד. */
+    b.fire=Math.max(.6,b.gun.g.rate*rnd(1.3,2.4)/Math.max(.4,b.skill));
     if(b.tgt.p)b.fire*=1.6;                       /* קצב איטי יותר מולי */
     if(d<b.gun.g.range&&clearPath(b.x,b.y+1.1,b.z,tx,ty,tz)){
       tracer(b.x,b.y+1.3,b.z,tx,ty,tz,0xffb86b);
@@ -1520,7 +1766,11 @@ function stepPlayer(dt){
   if(inp.jump&&P.ground){P.vy=8.2;P.ground=false;sfx('jump')}
   P.vy-=26*dt;P.y+=P.vy*dt;
   const g2=groundAt(P.x,P.z,P.y+1.2);
-  if(P.y<=g2){P.y=g2;P.vy=0;P.ground=true}else P.ground=false;
+  if(!P.ground)P.apex=Math.max(P.apex||P.y,P.y);
+  if(P.y<=g2){
+    if(!P.ground)fallDamage((P.apex||P.y)-g2);
+    P.apex=0;P.y=g2;P.vy=0;P.ground=true;
+  }else P.ground=false;
 
   /* איסוף */
   pickupNear();
@@ -1548,6 +1798,11 @@ function stepPlayer(dt){
     if(P.stormT>=1){P.stormT=0;hurtPlayer(storm.dps,T('הסערה','The storm'))}
   }else{P.stormT=0;$('#inStorm').style.opacity=0}
 
+  /* כוונת */
+  const wz=P.guns[P.slot];
+  P.aimOn=!!(inp.aim&&wz&&wz.g.sc);
+  P.zoom=wz&&wz.g.sc?wz.g.sc:1;
+
   /* הגוף של השחקן */
   if(P.mesh){
     P.mesh.position.set(P.x,P.y,P.z);
@@ -1556,27 +1811,72 @@ function stepPlayer(dt){
     setBlob(P.mesh,P.y,hAt(P.x,P.z));
   }
 }
+const SND={p:'pistol',s:'smg',a:'rifle',h:'shot',z:'snipe',m:'rifle',d:'snipe',x:'laser'};
 function shoot(w){
-  P.fireCool=w.g.rate;w.ammo--;
+  const g=w.g;
+  P.fireCool=g.rate;
+  fireOne(w);
+  if(g.bu){                                   /* צרור: עוד כדורים בהמשכים */
+    P.fireCool=g.rate+g.bu*.07;
+    for(let k=1;k<g.bu;k++)setTimeout(()=>{
+      if(P.state==='ground'&&P.guns[P.slot]===w&&w.ammo>0)fireOne(w);
+    },k*70);
+  }
+}
+function fireOne(w){
+  const g=w.g;
+  if(w.ammo<=0)return;
+  w.ammo--;
   cam.getWorldDirection(V);
   const ox=cam.position.x,oy=cam.position.y,oz=cam.position.z;
-  const pel=w.g.pel||1;
-  const mz=muzzle();
+  const pel=g.pel||1,mz=muzzle();
+  let hitAny=false;
   for(let i=0;i<pel;i++){
-    const sx=V.x+rnd(-1,1)*w.g.spread,sy=V.y+rnd(-1,1)*w.g.spread,sz=V.z+rnd(-1,1)*w.g.spread;
+    const sx=V.x+rnd(-1,1)*g.spread,sy=V.y+rnd(-1,1)*g.spread,sz=V.z+rnd(-1,1)*g.spread;
     const l=Math.hypot(sx,sy,sz);
-    const h=rayHit(ox,oy,oz,sx/l,sy/l,sz/l,w.g.range);
-    if(i===0||pel>1)tracer(mz.x,mz.y,mz.z,h.x,h.y,h.z);
-    if(h.bot)hurtBot(h.bot,w.dmg,true);
-    else if(i===0){spark(h.x,h.y,h.z,0xcfd6e0);sfx('impact',false)}
+    const h=rayHit(ox,oy,oz,sx/l,sy/l,sz/l,g.range);
+    tracer(mz.x,mz.y,mz.z,h.x,h.y,h.z,g.beam?g.beam:0xfff0a8);
+    if(h.bot){
+      hitAny=true;
+      const dmg=w.dmg*(h.head?2:1);
+      if(g.slow)h.bot.slowT=1.6;                /* רובה הקרח מאט את היריב */
+      hurtBot(h.bot,dmg,true);
+      dmgNum(h.bot.x,h.bot.y+1.75,h.bot.z,dmg,h.head);
+      spark(h.x,h.y,h.z,h.head?0xffd23f:0xff6b6b);
+    }else if(i===0){
+      spark(h.x,h.y,h.z,g.beam?g.beam:0xcfd6e0);
+      if(!g.beam)sfx('impact',false);
+    }
+    if(g.aoe)boom(h.x,h.y,h.z,g.aoe,w.dmg);
   }
-  P.shake=Math.min(.3,P.shake+(w.g.pel?.14:.05));P.loud=2.6;
-  P.pitch=Math.min(.78,P.pitch+(w.g.rec||.012));      /* הקנה מטפס */
-  if(P.mesh){const f=P.mesh.userData.flash;f.material.opacity=1;
-    P.mesh.userData.recoil=1;
-    setTimeout(()=>{f.material.opacity=0},55)}
-  sfx('shot',w.g.id);
+  P.shake=Math.min(.35,P.shake+(g.aoe?.22:g.pel?.14:g.beam?.012:.05));
+  if(!g.quiet)P.loud=2.6;
+  P.pitch=Math.min(.78,P.pitch+(g.rec||.012)*(P.aimOn?.6:1));
+  if(P.mesh){const fl=P.mesh.userData.flash;
+    fl.material.color.set(g.beam||0xffdf9a);
+    fl.material.opacity=g.beam?.85:1;
+    P.mesh.userData.recoil=g.beam?.15:1;
+    clearTimeout(P.flashT);P.flashT=setTimeout(()=>{fl.material.opacity=0},g.beam?40:55)}
+  /* נשק קרן יורה ~25 פעמים בשנייה. צליל לכל ירייה = 50 צמתי אודיו
+     בשנייה והדפדפן נחנק. */
+  if(!g.beam||TIME-(P.sndT||0)>.11){P.sndT=TIME;
+    sfx(g.beam&&!g.aoe?'laser':'shot',SND[g.f],g.quiet?.45:1)}
   if(w.ammo===0)startReload();
+}
+/* פיצוץ: נזק לכל מי שבטווח, עם דעיכה לפי מרחק */
+function boom(x,y,z,r,dmg){
+  spark(x,y,z,0xffb04d);
+  for(let i=0;i<3;i++)spark(x+rnd(-r*.5,r*.5),y+rnd(0,r*.4),z+rnd(-r*.5,r*.5),0xff7a2a);
+  for(let i=0;i<bots.length;i++){
+    const b=bots[i];if(!b.alive)continue;
+    const d=Math.hypot(b.x-x,b.z-z,(b.y+1)-y);
+    if(d>r)continue;
+    const dd=dmg*(1-d/r)*.85;
+    hurtBot(b,dd,true);dmgNum(b.x,b.y+1.75,b.z,dd,false);
+  }
+  const pd=Math.hypot(P.x-x,P.z-z,(P.y+1)-y);
+  if(pd<r){hurtPlayer(dmg*(1-pd/r)*.45,T('הפיצוץ','the blast'));P.shake=.45}
+  sfx('boom2');
 }
 function muzzle(){
   if(!P.mesh)return {x:P.x,y:P.y+1.4,z:P.z};
@@ -1606,6 +1906,23 @@ function pickupNear(){
     }
     scene.remove(d.mesh);drops.splice(i,1);sfx('pick');updHUD();
   }
+}
+/* נזק נפילה. המגן לא עוזר כאן — ליפול מגובה זה ליפול מגובה.
+   מדרגות וגבעות לא פוגעות: הסף הראשון הוא שתי קומות. */
+const FALL=[[22,100],[15,80],[10,40],[6.5,20]];
+function fallDamage(drop){
+  if(!(drop>6)||P.state!=='ground')return;
+  let dmg=0;
+  for(let i=0;i<FALL.length;i++)if(drop>=FALL[i][0]){dmg=FALL[i][1];break}
+  if(!dmg){sfx('land');return}
+  P.hp-=dmg;P.shake=Math.min(.6,.18+dmg*.004);P.heal=null;
+  sfx('land');sfx('hurt');
+  const h=$('#hurt');h.style.opacity=String(Math.min(.95,dmg/70));
+  setTimeout(()=>h.style.opacity=0,220);
+  tip(T('נפילה: ','Fall: ')+'-'+dmg);
+  dmgNum(P.x,P.y+2.1,P.z,dmg,false);
+  if(P.hp<=0){P.hp=0;finish(false,T('הנפילה','the fall'))}
+  updHUD();
 }
 function useHeal(){
   if(P.heal||P.state!=='ground')return;
@@ -1733,6 +2050,8 @@ function bindInput(){
                    ()=>{INPUT.fireHeld=false;INPUT.fireOnce=false});
   hold($('#bJump'),()=>{INPUT.jump=true;if(P.state==='bus')leaveBus()},()=>{INPUT.jump=false});
   hold($('#bHeal'),()=>useHeal());
+  /* כוונת: לחיצה מחזיקה, שחרור משחרר — כמו לחצן ימני במחשב */
+  hold($('#bAim'),()=>{INPUT.aim=true},()=>{INPUT.aim=false});
 }
 
 /* ---------------- ממשק ---------------- */
@@ -1743,7 +2062,8 @@ function updHUD(){
   $('#aliveN').textContent=aliveCount;
   $('#killN').textContent=P.kills+' '+T('הדחות','knocks');
   const w=P.guns[P.slot];
-  $('#gname').textContent=gunLabel(w)+(w?' · '+RAR[w.rar].n:'');
+  $('#gname').textContent=gunLabel(w)+(w?' · '+RAR[w.rar].n+(w.g.sc?' 🔭':''):'');
+  const ab=$('#bAim');if(ab)ab.classList.toggle('hide',!(COARSE&&w&&w.g.sc));
   $('#gname').style.color=w?RAR[w.rar].c:'#fff';
   $('#gammo').innerHTML=P.reload>0?T('טוען…','Reloading…')
     :w?w.ammo+'<small>/'+w.g.mag+'</small>':'—';
@@ -1926,6 +2246,23 @@ function sfx(k,a,b){
   switch(k){
     case 'shot': case 'boom': gunShot(a||'rifle',b);break;
     case 'impact': impactSfx(a);break;
+    case 'laser':{
+      const t=AC.currentTime,o=AC.createOscillator(),n=noiseSrc(1,2.4),fl=AC.createBiquadFilter();
+      o.type='sawtooth';o.frequency.setValueAtTime(1500,t);
+      o.frequency.exponentialRampToValueAtTime(420,t+.09);
+      env(o,t,.10*(b===undefined?1:b),.002,.085).connect(MASTER);
+      fl.type='highpass';fl.frequency.value=2600;n.connect(fl);
+      env(fl,t,.05,.001,.05).connect(MASTER);
+      o.start(t);o.stop(t+.16);n.start(t);n.stop(t+.12);break;}
+    case 'boom2':{
+      const t=AC.currentTime,n=noiseSrc(1,.6),fl=AC.createBiquadFilter();
+      fl.type='lowpass';fl.frequency.setValueAtTime(1400,t);
+      fl.frequency.exponentialRampToValueAtTime(90,t+.55);
+      n.connect(fl);env(fl,t,.55,.004,.6).connect(MASTER);
+      const o=AC.createOscillator();o.type='sine';
+      o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(32,t+.5);
+      env(o,t,.5,.005,.5).connect(MASTER);
+      n.start(t);n.stop(t+.8);o.start(t);o.stop(t+.7);break;}
     case 'step':  stepSfx();break;
     case 'kill':  tone(520,1180,.20,'triangle',.16);setTimeout(()=>tone(780,1560,.16,'triangle',.12),90);break;
     case 'pick':  tone(680,1020,.09,'sine',.10);break;
@@ -2055,6 +2392,15 @@ function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,clock.getDelta());
   TIME+=dt;
+  /* שדה הראייה נסגר בכוונת. גם המצלמה מתקרבת, אחרת הכתף חוסמת. */
+  if(cam){
+    const want=P.aimOn?BASEFOV/P.zoom:BASEFOV;
+    if(Math.abs(cam.fov-want)>.05){
+      cam.fov=lerp(cam.fov,want,1-Math.pow(.0009,dt));cam.updateProjectionMatrix();
+    }
+    const ch=$('#crosshair');if(ch)ch.style.opacity=P.aimOn&&P.zoom>2.2?'0':'.9';
+    const sc=$('#scope');if(sc)sc.classList.toggle('on',P.aimOn&&P.zoom>2.2);
+  }
   if(WATER){WATER.position.x=P.x;WATER.position.z=P.z;
     WATER.material.color.setHSL(.55,.55,.38+Math.sin(TIME*.6)*.015)}
   if(SUN&&P.state!=='menu'){SUN.position.set(P.x+180,260,P.z+120);
@@ -2093,7 +2439,7 @@ function frame(){
   stepWater(dt);
   if(tuftMat&&tuftMat.userData.sh)tuftMat.userData.sh.uniforms.uT.value=TIME;
   if(P.state!=='menu'&&P.state!=='bus')moveGrass(P.x,P.z);
-  stepFx(dt);stepTip(dt);
+  stepFx(dt);stepTip(dt);stepDnums(dt);
   REN.render(scene,cam);
 }
 
